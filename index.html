@@ -432,7 +432,9 @@ body.format-mode .hdr{max-width:1080px;width:100%;margin-left:auto;margin-right:
 .of-sheet td.of-sel,.of-sheet th.of-sel{background:#E8F2FF;color:var(--text)}
 .of-rn{color:var(--muted);cursor:pointer;min-width:28px}
 .of-out{position:relative;overflow:auto;max-height:260px;border:1px solid var(--sep);border-radius:12px}
-.of-fill{position:absolute;width:10px;height:10px;margin:0;background:var(--blue);border:1px solid #fff;border-radius:2px;cursor:crosshair;z-index:4;box-shadow:0 0 0 1px var(--blue)}
+.of-fill,.of-data-fill{position:absolute;width:10px;height:10px;margin:0;background:var(--blue);border:1px solid #fff;border-radius:2px;cursor:crosshair;z-index:4;box-shadow:0 0 0 1px var(--blue)}
+.of-mark-tag{display:block;font-size:9px;font-weight:700;color:var(--blue);letter-spacing:.04em}
+.of-sheet td.of-zone,.of-out td.of-zone{background:#E8F2FF}
 .of-extend{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;color:var(--text);background:var(--bg);border-radius:99px;padding:1px 6px}
 .of-out table{border-collapse:collapse;font-size:12px}
 .of-out th,.of-out td{border:1px solid rgba(0,0,0,.1);height:30px;min-width:96px;text-align:left;padding:0 8px;background:#fff;vertical-align:middle;white-space:nowrap}
@@ -521,6 +523,7 @@ body.format-mode .hdr{max-width:1080px;width:100%;margin-left:auto;margin-right:
   <section class="of-win" id="of-model-win">
     <div class="of-win-h">
       <span class="of-win-t">1 · Model file</span>
+      <button class="of-pillbtn" id="of-mark-header" type="button" data-action="format-mark-header" disabled>Header</button>
     </div>
     <div class="of-drop" id="of-drop">Drop a CSV, XLS, or XLSX file. <strong>Browse</strong></div>
     <input type="file" id="of-file" accept=".csv,.xls,.xlsx" hidden>
@@ -5400,10 +5403,32 @@ function ofNormalizeBlock(block, mint) {
     startRow: Number(b.startRow),
     end: end,
     header: b.header == null ? '' : String(b.header),
+    headerAt: ofNormalizeHeaderAt(b.headerAt),
+    data: ofNormalizeDataZone(b.data),
     source: source,
     type: type,
     options: options,
   };
+}
+
+function ofNormalizeHeaderAt(at) {
+  if (!at || at.col == null || at.row == null) return null;
+  const row = Number(at.row);
+  const col = ofColumnLetter(at.col);
+  if (!ofIsRow(row) || ofLetterToIndex(col) < 0) return null;
+  return { col: col, row: row };
+}
+
+function ofNormalizeDataZone(data) {
+  if (!data || data.col == null || data.row == null) return null;
+  const row = Number(data.row);
+  const col = ofColumnLetter(data.col);
+  const cols = Math.max(1, Number(data.cols) || 1);
+  if (!ofIsRow(row) || ofLetterToIndex(col) < 0) return null;
+  let end = { mode: 'last' };
+  if (data.end && data.end.mode === 'fixed') end = { mode: 'fixed', row: Number(data.end.row) };
+  if (end.mode === 'fixed' && !ofIsRow(end.row)) return null;
+  return { col: col, row: row, cols: cols, end: end };
 }
 
 function ofNormalizeFixedRows(rows) {
@@ -5443,6 +5468,29 @@ function ofBlockRange(block) {
     end: block.end && block.end.mode === 'fixed' ? block.end.row : Infinity,
   };
 }
+function ofBlockRanges(block) {
+  if (!block.headerAt && !block.data) return [ofBlockRange(block)];
+  const ranges = [];
+  if (block.headerAt) {
+    ranges.push({ col: ofLetterToIndex(block.headerAt.col), start: block.headerAt.row, end: block.headerAt.row });
+  }
+  if (block.data) {
+    const c0 = ofLetterToIndex(block.data.col);
+    const width = block.data.cols || 1;
+    const end = block.data.end && block.data.end.mode === 'fixed' ? block.data.end.row : Infinity;
+    for (let i = 0; i < width; i++) ranges.push({ col: c0 + i, start: block.data.row, end: end });
+  }
+  return ranges.length ? ranges : [ofBlockRange(block)];
+}
+function ofSelfOverlap(block) {
+  const ranges = ofBlockRanges(block);
+  for (let i = 0; i < ranges.length; i++) {
+    for (let j = i + 1; j < ranges.length; j++) {
+      if (ofRangesHit(ranges[i], ranges[j])) return true;
+    }
+  }
+  return false;
+}
 function ofRangesHit(a, b) {
   if (a.col < 0 || b.col < 0 || a.col !== b.col) return false;
   if (!ofIsRow(a.start) || !ofIsRow(b.start)) return false;
@@ -5453,11 +5501,18 @@ function ofRangesHit(a, b) {
   return a.start <= bEnd && b.start <= aEnd;
 }
 function ofParkingError(fixedRows, blocks, candidate) {
-  const range = ofBlockRange(candidate);
-  if (range.col < 0 || !ofIsRow(range.start)) return '';
-  if (fixedRows.length && range.start <= fixedRows.length) return 'These cells are already used.';
-  for (const other of blocks) {
-    if (ofRangesHit(range, ofBlockRange(other))) return 'These cells are already used.';
+  if (ofSelfOverlap(candidate)) return 'These cells are already used.';
+  const ranges = ofBlockRanges(candidate);
+  for (let i = 0; i < ranges.length; i++) {
+    const range = ranges[i];
+    if (range.col < 0 || !ofIsRow(range.start)) return '';
+    if (fixedRows.length && range.start <= fixedRows.length) return 'These cells are already used.';
+    for (let b = 0; b < blocks.length; b++) {
+      const otherRanges = ofBlockRanges(blocks[b]);
+      for (let j = 0; j < otherRanges.length; j++) {
+        if (ofRangesHit(range, otherRanges[j])) return 'These cells are already used.';
+      }
+    }
   }
   return '';
 }
@@ -5494,6 +5549,7 @@ function validateOutputProfile(profile) {
     }
     if (!block.type) errors.push('Choose a field type for column ' + (block.col || '?') + '.');
     else if (!ofFieldType(block.type)) errors.push('Unknown field type.');
+    if (block.headerAt && !block.data) errors.push('Add a data zone for ' + (block.header || 'Header') + '.');
     if (block.type === 'metier-preference') {
       const mode = block.options.mode;
       if (mode !== 'yesno' && mode !== '10' && mode !== 'eu' && mode !== 'all1' && mode !== 'all0') {
@@ -5677,12 +5733,22 @@ function renderOutputGrid(profile, clientRows, bindings, answers) {
   const placed = p.columns.map(block => {
     const col = ofLetterToIndex(block.col);
     const capacity = block.end.mode === 'fixed' ? Math.max(0, block.end.row - block.startRow) : dataLen;
-    const used = Math.min(capacity, dataLen);
-    if (block.end.mode === 'fixed' && dataLen > capacity) {
+    const used = block.data ? 0 : Math.min(capacity, dataLen);
+    if (!block.data && block.end.mode === 'fixed' && dataLen > capacity) {
       errors.push('Column ' + block.col + ' ends at row ' + block.end.row + '. ' + (dataLen - capacity) + ' rows do not fit.');
     }
     if (col >= 0) maxC = Math.max(maxC, col + 1);
     if (ofIsRow(block.startRow)) maxR = Math.max(maxR, block.startRow + used);
+    if (block.headerAt) {
+      maxC = Math.max(maxC, ofLetterToIndex(block.headerAt.col) + 1);
+      maxR = Math.max(maxR, block.headerAt.row);
+    }
+    if (block.data) {
+      const width = block.data.cols || 1;
+      const depth = block.data.end.mode === 'last' ? Math.max(dataLen, 1) : (block.data.end.row - block.data.row + 1);
+      maxC = Math.max(maxC, ofLetterToIndex(block.data.col) + width);
+      maxR = Math.max(maxR, block.data.row + Math.max(depth, 1) - 1);
+    }
     return { block: block, col: col, used: used };
   });
 
@@ -5718,6 +5784,29 @@ function renderOutputGrid(profile, clientRows, bindings, answers) {
           error: applied.error,
         });
       }
+    }
+    if (!item.block.data) return;
+    const zone = item.block.data;
+    const width = zone.cols || 1;
+    const depth = zone.end.mode === 'last' ? dataLen : (zone.end.row - zone.row + 1);
+    const c0 = ofLetterToIndex(zone.col);
+    let n = 0;
+    for (let r = 0; r < depth; r++) {
+      for (let c = 0; c < width; c++) {
+        const raw = ofRawFor(item.block, n, rowsIn, bind, ans);
+        const applied = applyOutputField(item.block.type, raw, item.block.options, { origin: originAt[n] || '' });
+        const at = zone.row + r - 1;
+        const ci = c0 + c;
+        if (at >= 0 && at < grid.length && ci >= 0 && ci < grid[at].length) {
+          grid[at][ci] = applied.value == null ? '' : applied.value;
+        }
+        n += 1;
+      }
+    }
+    if (item.block.headerAt) {
+      const hr = item.block.headerAt.row - 1;
+      const hc = ofLetterToIndex(item.block.headerAt.col);
+      if (hr >= 0 && hr < grid.length && hc >= 0 && hc < grid[hr].length) grid[hr][hc] = item.block.header;
     }
   });
   return {
@@ -5896,6 +5985,8 @@ const FB = {
   future: [],
   drag: null,
   blockId: null,
+  armId: null,
+  marked: null,
   justDragged: false,
   fileFormat: 'xlsx',
   sep: ';',
@@ -5988,6 +6079,14 @@ function formatChecklist(profile) {
   } else {
     items.push({ ok: true, text: 'Field type chosen' });
   }
+  const waiting = draft.columns.filter(block => block.headerAt && !block.data);
+  if (waiting.length) {
+    waiting.forEach(block => {
+      items.push({ ok: false, text: 'Add a data zone for ' + (block.header || 'Header') });
+    });
+  } else if (draft.columns.some(block => block.headerAt)) {
+    items.push({ ok: true, text: 'Data zone added' });
+  }
   items.push({
     ok: draft.columns.some(block => block.type === 'metier-tarifnr'),
     text: 'Tariff number is required',
@@ -6038,13 +6137,25 @@ function formatPreviewDrop(profile, blocks) {
   return { ok: true, error: '', profile: next };
 }
 
+function formatCover(block, colIndex, excelRow) {
+  if (block.headerAt && ofLetterToIndex(block.headerAt.col) === colIndex && block.headerAt.row === excelRow) return 'header';
+  if (block.data) {
+    const c0 = ofLetterToIndex(block.data.col);
+    const width = block.data.cols || 1;
+    const end = block.data.end && block.data.end.mode === 'fixed' ? block.data.end.row : Infinity;
+    if (colIndex >= c0 && colIndex < c0 + width && excelRow >= block.data.row && excelRow <= end) return 'data';
+    return null;
+  }
+  if (ofLetterToIndex(block.col) !== colIndex) return null;
+  const end = block.end && block.end.mode === 'fixed' ? block.end.row : Infinity;
+  if (excelRow < block.startRow || excelRow > end) return null;
+  if (block.headerAt) return excelRow === block.startRow ? 'header' : null;
+  return excelRow === block.startRow ? 'header' : 'data';
+}
 function formatBlockAt(profile, colIndex, excelRow) {
   const columns = profile && profile.columns ? profile.columns : [];
   for (let i = 0; i < columns.length; i++) {
-    const block = columns[i];
-    if (ofLetterToIndex(block.col) !== colIndex) continue;
-    const end = block.end && block.end.mode === 'fixed' ? block.end.row : Infinity;
-    if (excelRow >= block.startRow && excelRow <= end) return block;
+    if (formatCover(columns[i], colIndex, excelRow)) return columns[i];
   }
   return null;
 }
@@ -6103,6 +6214,7 @@ function openFormatBuilder() {
   FB.future = [];
   FB.drag = null;
   FB.blockId = null;
+  FB.marked = null;
   FB.fileFormat = 'xlsx';
   FB.sep = ';';
   FB.enc = 'windows-1252';
@@ -6128,6 +6240,7 @@ function formatTakeFile(file) {
       FB.model = null;
       FB.sel = null;
       FB.blockId = null;
+      FB.marked = null;
       renderFormat();
       document.getElementById('format-sheet-msg').textContent = result.message;
       document.getElementById('modal-format-sheet').classList.add('open');
@@ -6167,6 +6280,12 @@ function formatPaintChrome() {
   document.getElementById('of-undo').disabled = !FB.past.length;
   document.getElementById('of-redo').disabled = !FB.future.length;
   const ready = list.saveOk;
+  const headerBtn = document.getElementById('of-mark-header');
+  const oneCell = !!(FB.sel && FB.sel.c1 === FB.sel.c2 && FB.sel.r1 === FB.sel.r2);
+  if (headerBtn) {
+    headerBtn.disabled = !oneCell;
+    headerBtn.classList.toggle('on', !!(oneCell && FB.marked && FB.marked.c === FB.sel.c1 && FB.marked.r === FB.sel.r1));
+  }
   document.getElementById('of-step-1').className = 'of-step' + (FB.model ? ' done' : ' on');
   document.getElementById('of-step-2').className = 'of-step' + (FB.model && !ready ? ' on' : '');
   document.getElementById('of-step-3').className = 'of-step' + (ready ? ' on' : '');
@@ -6229,7 +6348,7 @@ function formatSelBounds(sel) {
 }
 
 function formatPaintSel() {
-  document.querySelectorAll('.of-fill, .of-extend-tag').forEach(el => el.remove());
+  document.querySelectorAll('.of-fill, .of-extend-tag, .of-mark-tag').forEach(el => el.remove());
   document.querySelectorAll('.of-m-cell, .of-m-col').forEach(el => el.classList.remove('of-sel'));
   if (!FB.sel || !FB.model) return;
   const box = formatSelBounds(FB.sel);
@@ -6263,6 +6382,18 @@ function formatPaintSel() {
     tag.style.top = (bottom - base.top + host.scrollTop - 16) + 'px';
     host.appendChild(tag);
   }
+  if (FB.marked) {
+    const marked = host.querySelector('.of-m-cell[data-c="' + FB.marked.c + '"][data-r="' + FB.marked.r + '"]');
+    if (marked) {
+      const badge = document.createElement('span');
+      badge.className = 'of-mark-tag';
+      badge.textContent = 'Header';
+      marked.appendChild(badge);
+    }
+  }
+  const headerBtn = document.getElementById('of-mark-header');
+  const oneCell = !!(FB.sel && FB.sel.c1 === FB.sel.c2 && FB.sel.r1 === FB.sel.r2);
+  if (headerBtn) headerBtn.disabled = !oneCell;
 }
 
 function formatPaintOutput() {
@@ -6301,10 +6432,11 @@ function formatPaintOutput() {
       td.dataset.r = String(r);
       const fixed = profile.fixedRows && r <= profile.fixedRows.length;
       const block = fixed ? null : formatBlockAt(profile, c, r);
+      const kind = block ? formatCover(block, c, r) : null;
       if (block) td.dataset.blockId = block.id;
       if (fixed) {
         td.textContent = profile.fixedRows[r - 1][c] == null ? '' : String(profile.fixedRows[r - 1][c]);
-      } else if (block && r === block.startRow) {
+      } else if (kind === 'header') {
         const name = document.createElement('span');
         name.className = 'of-htext';
         name.textContent = block.header;
@@ -6313,15 +6445,21 @@ function formatPaintOutput() {
         addr.textContent = block.col + r;
         td.appendChild(name);
         td.appendChild(addr);
-        if (block.end && block.end.mode === 'last') {
+        if (!block.data && block.end && block.end.mode === 'last') {
           const tag = document.createElement('span');
           tag.className = 'of-extend';
           tag.textContent = 'Extends to last row';
           td.appendChild(tag);
         }
-      } else if (block) {
+      } else if (kind === 'data') {
         td.classList.add('of-data');
         td.textContent = block.source && block.source.kind === 'fixed' ? String(block.source.value == null ? '' : block.source.value) : 'data';
+        if (block.data && block.data.end.mode === 'last' && r === block.data.row && c === ofLetterToIndex(block.data.col)) {
+          const tag = document.createElement('span');
+          tag.className = 'of-extend';
+          tag.textContent = 'Extends to last row';
+          td.appendChild(tag);
+        }
       }
       tr.appendChild(td);
     }
@@ -6330,20 +6468,34 @@ function formatPaintOutput() {
   host.appendChild(table);
   const base = host.getBoundingClientRect();
   (profile.columns || []).forEach(block => {
-    const c = ofLetterToIndex(block.col);
-    const end = block.end && block.end.mode === 'fixed' ? block.end.row : gridRows;
-    const top = host.querySelector('[data-of-cell][data-c="' + c + '"][data-r="' + block.startRow + '"]');
+    const zone = block.data;
+    const c = zone ? ofLetterToIndex(zone.col) : ofLetterToIndex(block.col);
+    const start = zone ? zone.row : block.startRow;
+    const end = zone
+      ? (zone.end.mode === 'fixed' ? zone.end.row : gridRows)
+      : (block.end && block.end.mode === 'fixed' ? block.end.row : gridRows);
+    const width = zone ? (zone.cols || 1) : 1;
+    const top = host.querySelector('[data-of-cell][data-c="' + c + '"][data-r="' + start + '"]');
     const bot = host.querySelector('[data-of-cell][data-c="' + c + '"][data-r="' + Math.min(end, gridRows) + '"]');
+    const side = host.querySelector('[data-of-cell][data-c="' + (c + width - 1) + '"][data-r="' + start + '"]');
     if (!top || !bot) return;
     const tr = top.getBoundingClientRect();
     const br = bot.getBoundingClientRect();
+    const sr = side ? side.getBoundingClientRect() : tr;
     const frame = document.createElement('div');
     frame.className = 'of-frame' + (block.id === FB.blockId ? ' on' : '');
     frame.style.left = (tr.left - base.left + host.scrollLeft) + 'px';
     frame.style.top = (tr.top - base.top + host.scrollTop) + 'px';
-    frame.style.width = tr.width + 'px';
+    frame.style.width = (sr.right - tr.left) + 'px';
     frame.style.height = (br.bottom - tr.top) + 'px';
     host.appendChild(frame);
+    if ((block.id === FB.blockId || block.id === FB.armId) && zone) {
+      const handle = document.createElement('div');
+      handle.className = 'of-data-fill';
+      handle.style.left = (sr.right - base.left + host.scrollLeft - 5) + 'px';
+      handle.style.top = (br.bottom - base.top + host.scrollTop - 5) + 'px';
+      host.appendChild(handle);
+    }
   });
 }
 
@@ -6497,6 +6649,7 @@ function formatRedo() {
 function formatHit(clientX, clientY) {
   const el = document.elementFromPoint(clientX, clientY);
   if (!el) return null;
+  if (el.closest('.of-data-fill')) return { kind: 'data-fill' };
   if (el.closest('.of-fill')) return { kind: 'fill' };
   const col = el.closest('.of-m-col');
   if (col) return { kind: 'col', c: Number(col.dataset.c), r: 0 };
@@ -6600,8 +6753,27 @@ function formatEndMode() {
 function formatOnDown(e) {
   if (!formatOpen() || e.button !== 0 || !FB.model) return;
   const hit = formatHit(e.clientX, e.clientY);
-  if (!hit || hit.kind === 'out') return;
+  if (!hit) return;
   const view = formatView(FB.model);
+  if (hit.kind === 'data-fill') {
+    const id = FB.armId || FB.blockId;
+    const block = FB.profile && FB.profile.columns.find(item => item.id === id && item.data);
+    if (!block) return;
+    FB.drag = { mode: 'extend-data', pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false, done: false, blockId: block.id };
+    e.preventDefault();
+    return;
+  }
+  if (hit.kind === 'out') {
+    const id = FB.armId || FB.blockId;
+    const block = FB.profile && FB.profile.columns.find(item => item.id === id && item.headerAt);
+    if (!block) return;
+    FB.drag = {
+      mode: 'draw', pointer: e.pointerId, anchorC: hit.c, anchorR: hit.r, c2: hit.c, r2: hit.r,
+      x: e.clientX, y: e.clientY, moved: false, blockId: block.id,
+    };
+    e.preventDefault();
+    return;
+  }
   if (hit.kind === 'fill') {
     FB.drag = { mode: 'fill', pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false, snap: null };
     e.preventDefault();
@@ -6610,6 +6782,18 @@ function formatOnDown(e) {
   if (e.shiftKey && FB.sel && hit.kind !== 'fill') {
     FB.drag = { mode: 'shift', pointer: e.pointerId, kind: hit.kind, anchorC: FB.sel.c1, anchorR: FB.sel.r1, x: e.clientX, y: e.clientY, moved: false, snap: null };
     formatApplyHit(hit);
+    formatPaintSel();
+    e.preventDefault();
+    return;
+  }
+  const markedCell = hit.kind === 'cell' && FB.marked && hit.c === FB.marked.c && hit.r === FB.marked.r;
+  if (markedCell) {
+    FB.sel = { c1: hit.c, c2: hit.c, r1: hit.r, r2: hit.r, extend: false };
+    FB.drag = {
+      mode: 'pending', pointer: e.pointerId, kind: 'header',
+      anchorC: hit.c, anchorR: hit.r, inside: true,
+      x: e.clientX, y: e.clientY, moved: false, snap: null,
+    };
     formatPaintSel();
     e.preventDefault();
     return;
@@ -6633,10 +6817,40 @@ function formatOnDown(e) {
   e.preventDefault();
 }
 
+function formatDropBlocks(snapC, snapR) {
+  const box = FB.sel ? formatSelBounds(FB.sel) : null;
+  const marked = FB.marked && box && box.c1 === box.c2 && box.r1 === box.r2 && box.c1 === FB.marked.c && box.r1 === FB.marked.r;
+  if (marked) {
+    const letter = ofIndexToLetter(snapC);
+    return [{
+      col: letter,
+      startRow: snapR,
+      end: { mode: 'fixed', row: snapR },
+      header: FB.marked.text,
+      headerAt: { col: letter, row: snapR },
+      source: { kind: 'client' },
+      type: '',
+    }];
+  }
+  return formatSelectionBlocks(FB.model, FB.sel, snapC, snapR, formatEndMode());
+}
+
+function formatPaintZone(drag) {
+  const c1 = Math.min(drag.anchorC, drag.c2);
+  const c2 = Math.max(drag.anchorC, drag.c2);
+  const r1 = Math.min(drag.anchorR, drag.r2);
+  const r2 = Math.max(drag.anchorR, drag.r2);
+  document.querySelectorAll('#of-output [data-of-cell]').forEach(el => {
+    const c = Number(el.dataset.c);
+    const r = Number(el.dataset.r);
+    el.classList.toggle('of-zone', c >= c1 && c <= c2 && r >= r1 && r <= r2);
+  });
+}
+
 function formatShowGhost(hit) {
   const ghost = document.getElementById('of-ghost');
   const note = document.getElementById('of-park-note');
-  const blocks = formatSelectionBlocks(FB.model, FB.sel, hit.c, hit.r, formatEndMode());
+  const blocks = formatDropBlocks(hit.c, hit.r);
   const preview = formatPreviewDrop(FB.profile, blocks);
   FB.drag.snap = { c: hit.c, r: hit.r, ok: preview.ok };
   const cell = document.querySelector('#of-output [data-of-cell][data-c="' + hit.c + '"][data-r="' + hit.r + '"]');
@@ -6662,12 +6876,37 @@ function formatOnMove(e) {
   if (!FB.drag || e.pointerId !== FB.drag.pointer) return;
   const dist = Math.hypot(e.clientX - FB.drag.x, e.clientY - FB.drag.y);
   if (!FB.drag.moved && dist < 6) return;
-  if (!FB.drag.moved) {
+  if (!FB.drag.moved && FB.drag.mode !== 'draw' && FB.drag.mode !== 'extend-data') {
     FB.blockId = null;
     document.getElementById('of-type-pop').hidden = true;
   }
   FB.drag.moved = true;
   const hit = formatHit(e.clientX, e.clientY);
+  if (FB.drag.mode === 'extend-data') {
+    if (!FB.drag.done) {
+      FB.drag.done = true;
+      const block = FB.profile.columns.find(item => item.id === FB.drag.blockId);
+      if (block && block.data) {
+        const next = moveOutputBlock(FB.profile, block.id, { data: Object.assign({}, block.data, { end: { mode: 'last' } }) });
+        if (next.ok) {
+          formatRemember();
+          FB.profile = next.profile;
+          FB.armId = block.id;
+          FB.blockId = null;
+          renderFormat();
+        }
+      }
+    }
+    return;
+  }
+  if (FB.drag.mode === 'draw') {
+    if (hit && hit.kind === 'out') {
+      FB.drag.c2 = hit.c;
+      FB.drag.r2 = hit.r;
+      formatPaintZone(FB.drag);
+    }
+    return;
+  }
   if (FB.drag.mode === 'fill') {
     if (FB.sel) {
       const box = formatSelBounds(FB.sel);
@@ -6681,6 +6920,7 @@ function formatOnMove(e) {
   if (FB.drag.mode === 'pending' || FB.drag.mode === 'select') {
     const overModel = hit && (hit.kind === 'cell' || hit.kind === 'col' || hit.kind === 'row');
     const overOut = hit && hit.kind === 'out';
+    if (overModel && FB.drag.kind === 'header') return;
     if (overModel && FB.drag.kind === 'col' && hit.kind !== 'col') return;
     if (overModel && FB.drag.kind === 'row' && hit.kind !== 'row') return;
     if (overModel && !(FB.drag.inside && FB.drag.mode === 'pending' && formatInsideSel(hit.c, hit.r) && hit.kind === 'cell')) {
@@ -6715,13 +6955,31 @@ function formatOnUp(e) {
   FB.justDragged = drag.moved;
   document.getElementById('of-ghost').hidden = true;
   document.getElementById('of-park-note').hidden = true;
+  if (drag.mode === 'draw' && drag.moved) {
+    const c1 = Math.min(drag.anchorC, drag.c2);
+    const c2 = Math.max(drag.anchorC, drag.c2);
+    const r1 = Math.min(drag.anchorR, drag.r2);
+    const r2 = Math.max(drag.anchorR, drag.r2);
+    const zone = { col: ofIndexToLetter(c1), row: r1, cols: c2 - c1 + 1, end: { mode: 'fixed', row: r2 } };
+    const next = moveOutputBlock(FB.profile, drag.blockId, { data: zone });
+    if (next.ok) {
+      formatRemember();
+      FB.profile = next.profile;
+      FB.blockId = null;
+      FB.armId = drag.blockId;
+      renderFormat();
+      return;
+    }
+  }
   if (drag.mode === 'drag' && drag.moved && drag.snap && drag.snap.ok && FB.sel) {
-    const blocks = formatSelectionBlocks(FB.model, FB.sel, drag.snap.c, drag.snap.r, formatEndMode());
+    const blocks = formatDropBlocks(drag.snap.c, drag.snap.r);
     const preview = formatPreviewDrop(FB.profile, blocks);
     if (preview.ok) {
       formatRemember();
       FB.profile = preview.profile;
+      const last = preview.profile.columns[preview.profile.columns.length - 1];
       FB.blockId = null;
+      FB.armId = last && last.headerAt ? last.id : null;
       renderFormat();
       return;
     }
@@ -6822,6 +7080,13 @@ ofModelWin.addEventListener('drop', e => {
     'toggle-country':        () => toggleCountryDropdown(),
     'open-format-builder':   () => openFormatBuilder(),
     'format-back':           () => closeFormatBuilder(),
+    'format-mark-header':    () => {
+      if (!FB.model || !FB.sel || FB.sel.c1 !== FB.sel.c2 || FB.sel.r1 !== FB.sel.r2) return;
+      const text = String((FB.model.rows[FB.sel.r1] || [])[FB.sel.c1] || '').trim() || 'Header';
+      FB.marked = { c: FB.sel.c1, r: FB.sel.r1, text: text };
+      formatPaintSel();
+      formatPaintChrome();
+    },
     'format-undo':           () => formatUndo(),
     'format-redo':           () => formatRedo(),
     'format-open-save':      () => formatOpenSave(),
@@ -6844,6 +7109,7 @@ ofModelWin.addEventListener('drop', e => {
       if (!removed.ok) return;
       formatRemember();
       FB.profile = removed.profile;
+      if (FB.armId === FB.blockId) FB.armId = null;
       FB.blockId = null;
       renderFormat();
     },

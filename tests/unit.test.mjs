@@ -699,3 +699,61 @@ test('the builder drops a block, refuses a busy cell, and writes a test file', (
   assert.equal(ready.saveOk, true);
   assert.equal(ready.items.every(item => item.ok), true);
 });
+
+test('a header keeps its data zone anywhere, and the saved file remembers it', () => {
+  let profile = w.blankOutputProfile('Zone');
+  profile.name = 'Zone';
+  const placed = w.placeOutputBlock(profile, {
+    col: 'B', startRow: 2, end: { mode: 'fixed', row: 2 },
+    header: 'Weight', headerAt: { col: 'B', row: 2 }, type: 'metier-tarifnr',
+  });
+  assert.equal(placed.ok, true, placed.error);
+  const waiting = w.formatChecklist(placed.profile);
+  assert.equal(waiting.saveOk, false);
+  assert.equal(waiting.items.some(item => item.text === 'Add a data zone for Weight' && item.ok === false), true);
+
+  const covered = w.moveOutputBlock(placed.profile, placed.profile.columns[0].id, {
+    data: { col: 'B', row: 2, cols: 1, end: { mode: 'fixed', row: 2 } },
+  });
+  assert.equal(covered.ok, false);
+
+  const right = w.moveOutputBlock(placed.profile, placed.profile.columns[0].id, {
+    data: { col: 'C', row: 2, cols: 2, end: { mode: 'fixed', row: 2 } },
+  });
+  assert.equal(right.ok, true, right.error);
+  right.profile.format = 'csv';
+  const sheet = w.formatTestFile(right.profile);
+  assert.equal(sheet.rows[1][1], 'Weight');
+  assert.equal(sheet.rows[1][2], '00001234');
+  assert.equal(sheet.rows[1][3], '8471300000');
+
+  const below = w.moveOutputBlock(placed.profile, placed.profile.columns[0].id, {
+    data: { col: 'B', row: 3, cols: 1, end: { mode: 'fixed', row: 4 } },
+  });
+  const down = w.formatTestFile(Object.assign(below.profile, { format: 'csv' }));
+  assert.equal(down.rows[1][1], 'Weight');
+  assert.equal(down.rows[2][1], '00001234');
+  assert.equal(down.rows[3][1], '8471300000');
+
+  const one = w.moveOutputBlock(placed.profile, placed.profile.columns[0].id, {
+    data: { col: 'D', row: 4, cols: 1, end: { mode: 'fixed', row: 4 } },
+  });
+  const single = w.formatTestFile(Object.assign(one.profile, { format: 'csv' }));
+  assert.equal(single.rows[3][3], '00001234');
+  assert.equal(single.rows[1][1], 'Weight');
+
+  const column = w.moveOutputBlock(placed.profile, placed.profile.columns[0].id, {
+    data: { col: 'A', row: 5, cols: 1, end: { mode: 'last' } },
+  });
+  const extended = w.formatTestFile(Object.assign(column.profile, { format: 'csv' }));
+  assert.equal(extended.rows[4][0], '00001234');
+  assert.equal(extended.rows[5][0], '8471300000');
+
+  const saved = w.importOutputFormat(w.exportOutputFormat(right.profile));
+  assert.equal(saved.ok, true, saved.errors.join('; '));
+  assert.equal(saved.profile.columns[0].headerAt.col, 'B');
+  assert.equal(saved.profile.columns[0].headerAt.row, 2);
+  assert.equal(saved.profile.columns[0].data.col, 'C');
+  assert.equal(saved.profile.columns[0].data.cols, 2);
+  assert.equal(w.formatChecklist(saved.profile).items.some(item => item.text === 'Data zone added' && item.ok), true);
+});
