@@ -15,13 +15,31 @@ User-facing behavior of `index.html` on `main`. The test column names a check in
 | Look up an HS code from a reference file or a URL in Settings. | `parseHsDb`, `lookupHs`, `onHsToggle`, `openHsModal`, `loadSettings` | Unit test parses a reference sheet and looks up a SKU. |
 | Open a previous file from the Consolidate shortcut. | `ph-consolidate`, `runConsolidateToEdit` | Not covered in the browser. The group-and-sum rule is the `consolidateRows` unit test. |
 
+## Output format engine
+
+Not on screen. The country list is unchanged. The functions live at the bottom of `index.html` and are covered by `tests/unit.test.mjs`. Switzerland and Germany still use `extractRowsLD` and `extractRowsDE`.
+
+| Behavior | Where | Test |
+| --- | --- | --- |
+| A format is a named list of blocks. Each block has a column, a start row, a header, a source (client file, fixed value, or ask at conversion), a field type, and options. | `normalizeOutputProfile`, `placeOutputBlock` | Unit test builds a profile and reads the block back. |
+| Field types use the `metier-` prefix. Tariff number is required. Every other type can be used once. `Other` can be used more than once. | `outputFormatFieldTypes`, `validateOutputProfile` | Unit test checks the 16 types, the required tariff, and the once-only rule. |
+| Two blocks cannot share a cell. A refused move leaves the block where it was. Removing a block frees the cells. Fixed rows at the top count as occupied. | `placeOutputBlock`, `moveOutputBlock`, `removeOutputBlock` | Unit test covers overlap, a refused move, and fixed rows. |
+| Tariff number restores leading zeros up to 8 digits and does not shorten a longer code. The switch is on unless the profile turns it off. An empty tariff number is rejected. | `applyOutputField` calls `formatHsCode` and `hsValidate` | Unit test pads `1234`, keeps 10 digits and 12 digits, and keeps a short code when the switch is off. |
+| Origin, preference, amounts, dates, and goods text use the existing converters. | `applyOutputField` calls `sanitizeText`, `resolvePR`, `fmtNumStr`, `fmtDate` | Unit test compares results with those functions. |
+| A model workbook with more than one sheet is refused. The client upload still asks which sheet to use. | `rejectMultiSheetModel`, `checkModelFile` | Unit test checks the message and that `parseFile` still reads a two-sheet file. |
+| Saved formats go to `ld_output_formats_v1`, newest first, 25 at most. A repeated name replaces the older one. Column mappings in `ld_profiles_v1` are left alone. | `saveOutputFormat`, `loadOutputFormats` | Unit test checks the cap, replacement, and the other key. |
+| One profile can be written to JSON and read back. | `exportOutputFormat`, `importOutputFormat` | Unit test round-trips a profile and rejects a file with no tariff number. |
+| Consolidation groups by tariff number, origin, and preference, and sums value, weights, and quantity. It still runs when the optional columns are absent. | `consolidateOutputRows` calls `consolidateRows` | Unit test sums two rows and ignores currency. |
+
 ## Limitations
 
 Checked against `index.html` on `main`. Two items from the original list are wrong. Both are called out below.
 
 `.xls` input is exported as `.xlsx`. `doGenerateLD` names the file `*_LINEDROP.xlsx`. `doGenerateDE` names it `*_DBH.xlsx`. The browser test uploads `lines.xls` and the download is `lines_LINEDROP.xlsx`. A CSV upload is also written as `.xlsx` on this path. CSV download is a separate button on the review grid, and that file is Windows-1252 (`toCP1252`).
 
-There is no template import on `main`. Output columns are the fixed lists `LD_HEADER_TITLES` (21 columns) and `DBH_HEADERS` (16 columns). Nothing copies column names, order, styles, or formulas from a user file into a new output format. Saved mapping profiles store the source column names and apply only when the header list matches in length and order (`bestProfile`). Open pull requests 1 and 2 add template output profiles. This tree does not.
+There is no template import on the country screen. Output columns for Switzerland and Germany are still the fixed lists `LD_HEADER_TITLES` (21 columns) and `DBH_HEADERS` (16 columns). Saved mapping profiles store the source column names and apply only when the header list matches in length and order (`bestProfile`). The output-format engine can describe a new layout, but nothing on screen uses it yet.
+
+The Switzerland workbook does not contain the words passed only to `addRow` (TYP, TITLE, the column titles). `buildWorkbookLD` then paints a white fill by touching each cell, and the written file keeps the fill but not those words. Cells whose value is assigned again afterwards stay: the shipment reference, and every data cell. Measured by reading the xlsx from `buildWorkbookLD`. Germany assigns the header value again after the fill.
 
 `'1.234'` is read as one point two three four, not as one thousand. `fmtNumStr` leaves the dot in place, turns the first comma into a dot, and calls `parseFloat`. So `'1,234'` is also 1.234, and `'1.234,56'` stops at 1.234. Neither symbol is a thousands separator. `parseFile` on the text `1.234` produces a value that `fmtNumStr` turns into 1.234. The browser grid shows `1.234` for the sample CSV.
 
