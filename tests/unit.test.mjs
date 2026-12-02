@@ -613,8 +613,71 @@ test('Switzerland and Germany row output stays the same', async () => {
   same(ldCells[10], [null, '2', '0', 'PAK', '00001234', '2', 'K2', '0', 'de', 'Lampe', '1.5', 'EUR', '0.5', '0.25', null, '380', 'INV-9', '15.06.2024', null, null, null]);
 });
 
-test('the output format engine adds no screen', () => {
-  assert.equal(w.document.getElementById('ph-format'), null);
+test('the builder screen opens from the country list and keeps that list', () => {
   assert.equal(w.document.getElementById('ph-country') != null, true);
+  assert.equal(w.document.getElementById('ph-format').classList.contains('active'), false);
+  assert.equal(w.document.getElementById('create-output-profile').textContent, 'Create output profile');
   assert.equal(w.OUTPUT_PROFILES.map(p => p.id).join(','), 'CH,DE,NL,PL,AT,BE');
+
+  w.openFormatBuilder();
+  assert.equal(w.document.getElementById('ph-format').classList.contains('active'), true);
+  assert.equal(w.document.getElementById('of-save').disabled, true);
+  assert.equal(w.document.getElementById('of-save-reason').textContent, 'Tariff number is required to save');
+  w.closeFormatBuilder();
+  assert.equal(w.document.getElementById('ph-country').classList.contains('active'), true);
+});
+
+test('the builder drops a block, refuses a busy cell, and writes a test file', () => {
+  const many = workbook({ Lines: [['HS Code'], ['1']], Notes: [['A']] });
+  const refused = w.formatReadModel(many, 'two.xlsx');
+  assert.equal(refused.ok, false);
+  assert.equal(refused.message, 'This file has several sheets. Use a file with a single sheet.');
+  assert.equal(refused.model, null);
+
+  const csv = w.formatReadModel(bytes('HS Code,Origin\n1234,cn\n8471300000,de\n'), 'model.csv');
+  assert.equal(csv.ok, true, csv.message);
+  assert.equal(csv.model.rows[0][0], 'HS Code');
+  assert.equal(csv.model.rows.length, 3);
+
+  const model = csv.model;
+  const column = w.formatSelectionBlocks(model, { c1: 0, c2: 0, r1: 0, r2: 2 }, 0, 1, 'last');
+  assert.equal(column[0].header, 'HS Code');
+  assert.equal(column[0].end.mode, 'last');
+  assert.equal(column[0].col, 'A');
+  const single = w.formatSelectionBlocks(model, { c1: 1, c2: 1, r1: 2, r2: 2 }, 2, 4, 'last');
+  assert.equal(single[0].end.mode, 'fixed');
+  assert.equal(single[0].end.row, 4);
+  assert.equal(single[0].col, 'C');
+  assert.equal(single[0].header, 'Origin');
+
+  const dropped = w.formatPreviewDrop(w.blankOutputProfile(''), column);
+  assert.equal(dropped.ok, true, dropped.error);
+  assert.equal(w.formatSaveHint(dropped.profile), 'Choose a field type to save');
+  const busy = w.formatPreviewDrop(dropped.profile, w.formatSelectionBlocks(model, { c1: 1, c2: 1, r1: 0, r2: 2 }, 0, 1, 'last'));
+  assert.equal(busy.ok, false);
+  assert.equal(busy.error, 'These cells are already used.');
+  assert.equal(busy.profile.columns.length, 1);
+
+  const typed = w.moveOutputBlock(dropped.profile, dropped.profile.columns[0].id, { type: 'metier-tarifnr' });
+  assert.equal(typed.ok, true, typed.error);
+  typed.profile.name = 'ACME';
+  typed.profile.format = 'csv';
+  assert.equal(w.formatSaveHint(typed.profile), '');
+  assert.equal(typed.profile.columns[0].options.restoreLeadingZeros, true);
+  const file = w.formatTestFile(typed.profile);
+  const lines = file.text.split('\r\n');
+  assert.equal(lines[0], 'HS Code');
+  assert.equal(lines[1], '00001234');
+  assert.equal(lines[2], '8471300000');
+
+  const ask = w.placeOutputBlock(typed.profile, {
+    col: 'B', startRow: 1, header: 'Note', type: 'metier-other', source: { kind: 'ask' },
+  });
+  ask.profile.format = 'csv';
+  ask.profile.name = 'ACME';
+  const withAsk = w.formatTestFile(ask.profile);
+  assert.equal(withAsk.text.includes('00001234'), true);
+  assert.equal(withAsk.text.includes('8471300000'), true);
+  assert.equal(withAsk.text.includes('Sample'), true);
+  assert.equal(w.formatSuggestName('invoice_acme.xlsx'), 'INVOICE_ACME');
 });

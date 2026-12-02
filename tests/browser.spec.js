@@ -199,3 +199,117 @@ test('Germany still converts a mapped file', async ({ page }) => {
   expect(values).toContain('BID1');
   await page.screenshot({ path: path.join(shots, '07-germany-grid.png'), fullPage: true });
 });
+
+test('build an output profile on the new screen', async ({ page }) => {
+  await openClean(page);
+  await page.locator('#create-output-profile').click();
+  await expect(page.locator('#ph-format')).toHaveClass(/active/);
+  await expect(page.locator('#of-save')).toBeDisabled();
+  await expect(page.locator('#of-save-reason')).toHaveText('Tariff number is required to save');
+  await page.screenshot({ path: path.join(shots, '08-format-empty.png') });
+
+  await page.setInputFiles('#of-file', path.join(root, 'tests/fixtures/model.csv'));
+  await expect(page.locator('#of-model')).toContainText('HS Code');
+  await expect(page.locator('#of-drop')).toBeHidden();
+  await page.screenshot({ path: path.join(shots, '09-format-model.png') });
+
+  await page.locator('#of-fixed-count').fill('1');
+  await page.locator('#of-fixed-count').blur();
+  await expect(page.locator('#of-fixed-label')).toHaveText('Fixed row 1 copied from the model');
+
+  const column = page.locator('th.of-m-col', { hasText: /^C$/ });
+  const target = page.locator('#of-output [data-of-cell][data-c="0"][data-r="2"]');
+  const from = await column.boundingBox();
+  const to = await target.boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 18 });
+  await page.mouse.up();
+  await expect(page.locator('#of-output .of-htext')).toHaveText('HS Code');
+  await expect(page.locator('#of-output .of-data').first()).toHaveText('data');
+  await page.screenshot({ path: path.join(shots, '10-format-placed.png'), fullPage: true });
+
+  const origin = page.locator('th.of-m-col', { hasText: /^D$/ });
+  const occupied = page.locator('#of-output [data-of-cell][data-c="0"][data-r="2"]');
+  const originBox = await origin.boundingBox();
+  const occupiedBox = await occupied.boundingBox();
+  await page.mouse.move(originBox.x + originBox.width / 2, originBox.y + originBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(occupiedBox.x + occupiedBox.width / 2, occupiedBox.y + occupiedBox.height / 2, { steps: 18 });
+  await expect(page.locator('#of-park-note')).toBeVisible();
+  await expect(page.locator('#of-park-note')).toHaveText('These cells are already used');
+  await expect(page.locator('#of-ghost')).toHaveClass(/bad/);
+  await page.screenshot({ path: path.join(shots, '11-format-parking.png') });
+  await page.mouse.up();
+  await expect(page.locator('#of-park-note')).toBeHidden();
+  await expect(page.locator('#of-output .of-htext')).toHaveCount(1);
+
+  await page.locator('#of-undo').click();
+  await expect(page.locator('#of-output .of-htext')).toHaveCount(0);
+  await page.locator('#of-redo').click();
+  await expect(page.locator('#of-output .of-htext')).toHaveText('HS Code');
+
+  await page.locator('#of-output .of-htext').click();
+  await expect(page.locator('#of-type-pop')).toBeVisible();
+  await expect(page.locator('#of-type-pop')).toContainText('Tariff number');
+  await expect(page.locator('#of-type-pop')).toContainText('Required');
+  await expect(page.locator('#of-type-pop')).toContainText('Used for consolidation');
+  await expect(page.locator('#of-type-pop')).toContainText('Other');
+  await expect(page.locator('#of-type-pop')).not.toContainText('metier-');
+  await page.locator('#of-type-pop').screenshot({ path: path.join(shots, '12-format-types.png') });
+  await page.locator('#of-type-pop .of-type', { hasText: 'Tariff number' }).click();
+  await expect(page.locator('#of-zeros')).toBeChecked();
+  await page.locator('#of-type-pop').screenshot({ path: path.join(shots, '12b-format-tariff-option.png') });
+  await expect(page.locator('#of-save')).toBeEnabled();
+
+  await page.locator('#of-save').click();
+  await expect(page.locator('#modal-format-save')).toHaveClass(/open/);
+  await expect(page.locator('#of-name')).toHaveValue('MODEL');
+  await page.locator('#of-name').fill('ACME_LINEDROP');
+  await page.locator('[data-action="format-pick-file"][data-format="csv"]').click();
+  await expect(page.locator('#of-csv-opts')).toBeVisible();
+  await page.screenshot({ path: path.join(shots, '13-format-save.png') });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#of-test-file').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('ACME_LINEDROP_test.csv');
+  const testPath = path.join(root, 'test-results', 'acme-test.csv');
+  await download.saveAs(testPath);
+  const testText = fs.readFileSync(testPath, 'utf8');
+  expect(testText).toContain('00001234');
+  expect(testText).toContain('8471300000');
+  expect(testText).not.toMatch(/(^|\r\n)1234(\r\n|$)/);
+
+  await page.locator('#of-confirm-save').click();
+  await expect(page.locator('#modal-format-save')).not.toHaveClass(/open/);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ld_output_formats_v1')));
+  expect(stored).toHaveLength(1);
+  expect(stored[0].name).toBe('ACME_LINEDROP');
+  expect(stored[0].format).toBe('csv');
+  expect(stored[0].columns.some(c => c.type === 'metier-tarifnr')).toBe(true);
+  const mappings = await page.evaluate(() => localStorage.getItem('ld_profiles_v1'));
+  expect(mappings).toBeNull();
+});
+
+test('a model with several sheets is refused before it is shown', async ({ page }) => {
+  const XLSX = require('xlsx');
+  const bookPath = path.join(root, 'test-results', 'two-sheets.xlsx');
+  fs.mkdirSync(path.dirname(bookPath), { recursive: true });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['HS Code'], ['1']]), 'Lines');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Note'], ['x']]), 'Notes');
+  XLSX.writeFile(wb, bookPath);
+
+  await openClean(page);
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#of-file', bookPath);
+  await expect(page.locator('#modal-format-sheet')).toHaveClass(/open/);
+  await expect(page.locator('#format-sheet-msg')).toHaveText('This file has several sheets. Use a file with a single sheet.');
+  await expect(page.locator('#of-model')).toBeHidden();
+  await expect(page.locator('#of-drop')).toBeVisible();
+  await page.screenshot({ path: path.join(shots, '14-format-multisheet.png') });
+  await page.locator('[data-action="close-format-sheet"]').click();
+  await expect(page.locator('#modal-format-sheet')).not.toHaveClass(/open/);
+  await expect(page.locator('#ph-country')).not.toHaveClass(/active/);
+});

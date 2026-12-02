@@ -397,6 +397,63 @@ body{background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,'SF Pro T
 .rep-pair input { width:100%; padding:8px 10px; border:1.5px solid var(--sep,#ddd); border-radius:9px; font:inherit; font-size:13px; font-family:monospace; box-sizing:border-box; }
 .rep-pair input:focus { outline:none; border-color:var(--blue,#007AFF); }
 .sub-lbl { display:block; font-size:9px; font-weight:700; color:var(--muted,#888); text-transform:uppercase; letter-spacing:.06em; margin-bottom:3px; }
+
+/* ─── OUTPUT PROFILE BUILDER ─────────────────────────────────────────────── */
+body.format-mode{align-items:stretch}
+body.format-mode .hdr{max-width:1080px;width:100%;margin-left:auto;margin-right:auto;padding-top:28px;margin-bottom:18px}
+#ph-format{max-width:1080px;width:100%}
+.of-bar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+.of-title{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.05;color:var(--text)}
+.of-steps{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px;font-weight:600}
+.of-step{padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.04)}
+.of-step.on{background:var(--blue);color:#fff}
+.of-step.done{color:var(--text);background:rgba(0,0,0,.06)}
+.of-bar-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.of-reason{font-size:12px;color:var(--muted);max-width:240px;text-align:right}
+#of-save:disabled{background:rgba(0,0,0,.08);color:var(--muted)}
+.of-win{background:var(--card);border-radius:18px;padding:14px 14px 12px;margin-bottom:12px;border:1px solid var(--sep)}
+.of-win-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.of-win-t{font-size:13px;font-weight:700}
+.of-muted{font-size:12px;color:var(--muted)}
+.of-pills{display:flex;gap:6px}
+.of-pillbtn{border:1px solid var(--sep);background:#fff;color:var(--muted);border-radius:99px;padding:5px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.of-pillbtn.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.of-drop{border:1.5px dashed rgba(0,0,0,.14);border-radius:14px;padding:36px 16px;text-align:center;color:var(--muted);cursor:pointer;background:var(--bg)}
+.of-drop.over{border-color:var(--blue);color:var(--text)}
+.of-drop strong{color:var(--text);font-weight:600}
+.of-sheet{overflow:auto;max-height:280px;border:1px solid var(--sep);border-radius:12px}
+.of-sheet table{border-collapse:collapse;font-size:12px;min-width:100%}
+.of-sheet th,.of-sheet td{border:1px solid rgba(0,0,0,.1);padding:0;height:28px;min-width:28px;text-align:center;font-weight:500;background:#fff}
+.of-sheet th{background:var(--bg);color:var(--muted);font-size:11px;font-weight:700;cursor:pointer;padding:0 8px}
+.of-sheet td{cursor:grab;max-width:140px;padding:0 8px}
+.of-sheet td.of-sel,.of-sheet th.of-sel{background:#E8F2FF;color:var(--text)}
+.of-rn{color:var(--muted);cursor:pointer;min-width:28px}
+.of-out{position:relative;overflow:auto;max-height:340px;border:1px solid var(--sep);border-radius:12px}
+.of-out table{border-collapse:collapse;font-size:12px}
+.of-out th,.of-out td{border:1px solid rgba(0,0,0,.1);height:30px;min-width:96px;text-align:left;padding:0 8px;background:#fff;vertical-align:middle;white-space:nowrap}
+.of-out th{background:var(--bg);color:var(--muted);text-align:center;font-size:11px;min-width:36px}
+.of-out tr th:first-child,.of-sheet tr th:first-child{min-width:32px}
+.of-htext{font-weight:700}
+.of-data{color:var(--light)}
+.of-addr{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;color:var(--muted);background:var(--bg);border-radius:99px;padding:1px 6px}
+.of-frame{position:absolute;border:1.5px solid var(--blue);border-radius:8px;pointer-events:none;box-shadow:0 6px 16px rgba(0,122,255,.12)}
+.of-frame.on{border-width:2px}
+#of-ghost{position:fixed;z-index:80;border:1.5px solid var(--blue);background:rgba(0,122,255,.12);border-radius:8px;pointer-events:none;box-shadow:0 10px 24px rgba(0,0,0,.12);display:flex;align-items:flex-start;justify-content:center;padding:6px}
+#of-ghost.bad{border:1.5px dashed var(--red);background:rgba(255,59,48,.08)}
+#of-park-note{background:#fff;color:var(--text);border:1px solid var(--sep);border-radius:8px;padding:4px 8px;font-size:12px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.of-pop{position:fixed;z-index:90;width:280px;overflow:auto;background:#fff;border-radius:14px;border:1px solid var(--sep);box-shadow:0 12px 32px rgba(0,0,0,.12);padding:8px}
+.of-type{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:none;background:transparent;font:inherit;font-size:13px;line-height:1.25;padding:4px 8px;border-radius:8px;cursor:pointer;color:var(--text)}
+.of-type:hover:not(:disabled){background:var(--bg)}
+.of-type:disabled{color:var(--light);cursor:default}
+.of-type-div{height:1px;background:var(--sep);margin:6px 4px}
+.of-req{font-size:10px;font-weight:700;color:var(--blue)}
+.of-used{font-size:10px;font-weight:600;color:var(--muted);background:var(--bg);border-radius:99px;padding:2px 6px;white-space:nowrap}
+.of-opt{padding:8px 8px 4px}
+.of-opt .blk-lbl{margin-top:8px}
+.of-link{background:none;border:none;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:8px 0}
+.of-link:hover{color:var(--text)}
+.of-fixed{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--muted);font-size:12px}
+.of-fixed input{width:56px;padding:6px 8px;border-radius:8px;border:1px solid var(--sep);font:inherit;font-size:13px}
 </style>
 </head>
 <body>
@@ -433,7 +490,104 @@ body{background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,'SF Pro T
   <div class="up-title">Choose output.</div>
   <div class="up-sub" style="margin-bottom:20px">Select the destination country / format.</div>
   <div class="country-grid" id="country-grid"></div>
+  <button class="of-link" id="create-output-profile" data-action="open-format-builder">Create output profile</button>
   <div class="err" id="err-country"></div>
+</div>
+
+<!-- ═══ OUTPUT PROFILE BUILDER ══════════════════════════════════════════════ -->
+<div class="ph" id="ph-format">
+  <div class="of-bar">
+    <div>
+      <div class="of-title">Create output profile</div>
+      <div class="of-steps" id="of-steps">
+        <span class="of-step on" id="of-step-1">1 Drop your file</span>
+        <span class="of-step" id="of-step-2">2 Drag what you need</span>
+        <span class="of-step" id="of-step-3">3 Save</span>
+      </div>
+    </div>
+    <div class="of-bar-actions">
+      <button class="btn btn-sm" id="of-undo" data-action="format-undo" disabled style="background:rgba(0,0,0,.06);color:var(--text)">Undo</button>
+      <button class="btn btn-sm" id="of-redo" data-action="format-redo" disabled style="background:rgba(0,0,0,.06);color:var(--text)">Redo</button>
+      <span class="of-reason" id="of-save-reason"></span>
+      <button class="btn btn-sm btn-blue" id="of-save" data-action="format-open-save" disabled>Save</button>
+    </div>
+  </div>
+
+  <section class="of-win" id="of-model-win">
+    <div class="of-win-h">
+      <span class="of-win-t">1 · Model file</span>
+      <div class="of-pills">
+        <button class="of-pillbtn" id="of-end-fixed" data-action="format-end-fixed" type="button">Fixed cell</button>
+        <button class="of-pillbtn on" id="of-end-last" data-action="format-end-last" type="button">Last row of data</button>
+      </div>
+    </div>
+    <div class="of-drop" id="of-drop">Drop a CSV, XLS, or XLSX file. <strong>Browse</strong></div>
+    <input type="file" id="of-file" accept=".csv,.xls,.xlsx" hidden>
+    <div class="of-sheet" id="of-model" hidden></div>
+    <div class="of-muted" id="of-hint" hidden>Select a column, a row, or a cell, then drag it onto the output.</div>
+    <label class="of-fixed">Fixed rows
+      <input id="of-fixed-count" type="number" min="0" max="30" value="0" disabled>
+      <span>copied from the top of the model</span>
+    </label>
+  </section>
+
+  <section class="of-win">
+    <div class="of-win-h">
+      <span class="of-win-t">2 · Output file</span>
+      <span class="of-muted" id="of-fixed-label"></span>
+    </div>
+    <div class="of-out" id="of-output"></div>
+  </section>
+
+  <button class="of-link" data-action="format-back" type="button">Back</button>
+</div>
+
+<div id="of-ghost" hidden>
+  <div id="of-park-note" hidden>These cells are already used</div>
+</div>
+<div id="of-type-pop" class="of-pop" hidden></div>
+
+<div class="modal-bd" id="modal-format-sheet">
+  <div class="modal">
+    <div class="modal-title" id="format-sheet-msg"></div>
+    <div class="modal-actions">
+      <button class="btn btn-dark btn-sm" data-action="close-format-sheet" type="button">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bd" id="modal-format-save">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-title">Save profile</div>
+    <div class="modal-sub">A name is suggested. You can change it.</div>
+    <label class="blk-lbl" for="of-name">Profile name</label>
+    <input class="inp" id="of-name" type="text" autocomplete="off" style="margin-bottom:12px">
+    <span class="blk-lbl">Output format</span>
+    <div class="of-pills" id="of-formats" style="margin-bottom:12px">
+      <button class="of-pillbtn" type="button" data-action="format-pick-file" data-format="csv">CSV</button>
+      <button class="of-pillbtn" type="button" data-action="format-pick-file" data-format="xls">XLS</button>
+      <button class="of-pillbtn on" type="button" data-action="format-pick-file" data-format="xlsx">XLSX</button>
+    </div>
+    <div id="of-csv-opts" hidden>
+      <span class="blk-lbl">Separator</span>
+      <div class="of-pills" style="margin-bottom:12px">
+        <button class="of-pillbtn on" type="button" data-action="format-pick-sep" data-sep=";">semicolon</button>
+        <button class="of-pillbtn" type="button" data-action="format-pick-sep" data-sep=",">comma</button>
+      </div>
+      <span class="blk-lbl">Encoding</span>
+      <div class="of-pills" style="margin-bottom:12px">
+        <button class="of-pillbtn" type="button" data-action="format-pick-enc" data-enc="utf-8">UTF-8</button>
+        <button class="of-pillbtn on" type="button" data-action="format-pick-enc" data-enc="windows-1252">Windows-1252</button>
+      </div>
+    </div>
+    <button class="btn btn-sm" id="of-test-file" data-action="format-test-file" type="button" style="background:rgba(0,0,0,.06);color:var(--text);margin-bottom:6px">Download test file</button>
+    <div class="of-muted" style="margin-bottom:14px">Import this file into your customs software to check it works.</div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" data-action="close-format-save" type="button">Close</button>
+      <button class="btn btn-blue btn-sm" id="of-confirm-save" data-action="format-confirm-save" type="button">Save</button>
+    </div>
+    <div class="of-reason" id="of-dialog-reason" style="text-align:left;margin-top:8px"></div>
+  </div>
 </div>
 
 
@@ -1586,11 +1740,12 @@ document.getElementById('modal-profiles-list').addEventListener('click', e => {
 // PHASE NAVIGATION
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const PHASES = ['country','upload','mapping','configure','done','edit'];
+const PHASES = ['country','upload','mapping','configure','done','edit','format'];
 
 // Show the given phase, update the step dots, and clear error states
 function showPhase(name) {
     hideTip();
+  if (name !== 'format') document.body.classList.remove('format-mode');
   PHASES.forEach(p => {
     document.getElementById('ph-' + p).classList.toggle('active', p === name);
   });
@@ -5124,7 +5279,7 @@ document.getElementById('edit-back-btn')?.addEventListener('click',()=>showPhase
 // OUTPUT FORMAT ENGINE
 // ═══════════════════════════════════════════════════════════════════════════════
 // A user-built output format: an ordered list of columns placed on a sheet.
-// Nothing in the page calls this yet. Switzerland and Germany keep their own
+// The builder screen calls this. Switzerland and Germany keep their own
 // generators. Mapping profiles stay in ld_profiles_v1. These profiles use
 // ld_output_formats_v1 so the two lists cannot overwrite each other.
 //
@@ -5731,6 +5886,737 @@ function importOutputFormat(json) {
 }
 
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// OUTPUT PROFILE BUILDER — screen on top of the engine above
+// ═══════════════════════════════════════════════════════════════════════════════
+// The country screen opens this. It does not run a client conversion.
+// Switzerland and Germany stay on their own path.
+
+const FB = {
+  profile: null,
+  model: null,
+  endMode: 'last',
+  sel: null,
+  past: [],
+  future: [],
+  drag: null,
+  blockId: null,
+  justDragged: false,
+  fileFormat: 'xlsx',
+  sep: ';',
+  enc: 'windows-1252',
+};
+
+function formatSaveHint(profile) {
+  const draft = normalizeOutputProfile(profile || {});
+  draft.name = draft.name || 'Draft';
+  const checked = validateOutputProfile(draft);
+  if (checked.ok) return '';
+  const first = checked.errors[0] || '';
+  if (first === 'Tariff number is required on the profile.') return 'Tariff number is required to save';
+  if (first.indexOf('Choose a field type') === 0) return 'Choose a field type to save';
+  return first;
+}
+
+function formatTrimGrid(raw, fileName) {
+  let rows = (raw || []).map(r => (Array.isArray(r) ? r : []).map(c => c == null ? '' : String(c)));
+  while (rows.length && rows[rows.length - 1].every(c => c === '')) rows.pop();
+  let cols = 0;
+  rows.forEach(r => {
+    for (let i = r.length - 1; i >= 0; i--) {
+      if (r[i] !== '') { cols = Math.max(cols, i + 1); break; }
+    }
+  });
+  if (!cols) cols = 1;
+  rows = rows.map(r => {
+    const line = r.slice(0, cols);
+    while (line.length < cols) line.push('');
+    return line;
+  });
+  if (!rows.length) rows = [Array(cols).fill('')];
+  return { name: fileName || '', rows: rows, cols: cols };
+}
+
+function formatReadModel(arrayBuffer, fileName) {
+  const ext = String(fileName || '').split('.').pop().toLowerCase();
+  if (ext === 'xls' || ext === 'xlsx' || ext === 'xlsm') {
+    const check = checkModelFile(arrayBuffer);
+    if (!check.ok) return { ok: false, message: check.message, model: null };
+  }
+  try {
+    const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: false });
+    if (!wb.SheetNames.length) return { ok: false, message: 'This file could not be read.', model: null };
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false });
+    const model = formatTrimGrid(raw, fileName);
+    const blank = model.rows.every(r => r.every(c => c === ''));
+    if (blank) return { ok: false, message: 'This file is empty.', model: null };
+    return { ok: true, message: '', model: model };
+  } catch (e) {
+    return { ok: false, message: 'This file could not be read.', model: null };
+  }
+}
+
+function formatView(model) {
+  return {
+    rows: Math.min(model.rows.length, 8),
+    cols: Math.min(model.cols, 8),
+  };
+}
+
+function formatSelectionBlocks(model, selection, snapCol, snapRow, endMode) {
+  const rows = model && model.rows ? model.rows : [];
+  const c1 = Math.min(selection.c1, selection.c2);
+  const c2 = Math.max(selection.c1, selection.c2);
+  const r1 = Math.min(selection.r1, selection.r2);
+  const r2 = Math.max(selection.r1, selection.r2);
+  const single = c1 === c2 && r1 === r2;
+  const height = r2 - r1 + 1;
+  const blocks = [];
+  for (let c = c1; c <= c2; c++) {
+    const headerCell = rows[0] && rows[0][c] != null ? String(rows[0][c]).trim() : '';
+    const header = headerCell || ('Column ' + ofIndexToLetter(c));
+    const end = (single || endMode === 'fixed')
+      ? { mode: 'fixed', row: snapRow + (single ? 1 : height) - 1 }
+      : { mode: 'last' };
+    blocks.push({
+      col: ofIndexToLetter(snapCol + (c - c1)),
+      startRow: snapRow,
+      end: end,
+      header: header,
+      source: { kind: 'client' },
+      type: '',
+    });
+  }
+  return blocks;
+}
+
+function formatPreviewDrop(profile, blocks) {
+  let next = profile;
+  for (let i = 0; i < blocks.length; i++) {
+    const placed = placeOutputBlock(next, blocks[i]);
+    if (!placed.ok) return { ok: false, error: placed.error || 'These cells are already used.', profile: profile };
+    next = placed.profile;
+  }
+  return { ok: true, error: '', profile: next };
+}
+
+function formatBlockAt(profile, colIndex, excelRow) {
+  const columns = profile && profile.columns ? profile.columns : [];
+  for (let i = 0; i < columns.length; i++) {
+    const block = columns[i];
+    if (ofLetterToIndex(block.col) !== colIndex) continue;
+    const end = block.end && block.end.mode === 'fixed' ? block.end.row : Infinity;
+    if (excelRow >= block.startRow && excelRow <= end) return block;
+  }
+  return null;
+}
+
+function formatSampleValue(block, index) {
+  if (block.type === 'metier-tarifnr') return index === 0 ? '1234' : '8471300000';
+  if (block.type === 'metier-origins') return index === 0 ? 'cn' : 'DE';
+  if (block.type === 'metier-value' || block.type === 'metier-gross-weight' || block.type === 'metier-net-weight' || block.type === 'metier-quantities' || block.type === 'metier-packages') {
+    return index === 0 ? '10.5' : '2';
+  }
+  if (block.type === 'metier-goods') return index === 0 ? 'Sample goods' : 'Sample part';
+  if (block.type === 'metier-preference') return index === 0 ? 'yes' : 'no';
+  if (block.type === 'metier-invoice-date') return '2024-06-15';
+  if (block.type === 'metier-currency') return 'usd';
+  return 'Sample ' + (index + 1);
+}
+
+function formatTestFile(profile) {
+  const p = normalizeOutputProfile(profile);
+  const bindings = {};
+  const answers = {};
+  const clientCols = [];
+  p.columns.forEach(block => {
+    if (block.source.kind === 'ask') answers[block.id] = block.type === 'metier-currency' ? 'EUR' : 'Sample';
+    else if (block.source.kind !== 'fixed') {
+      bindings[block.id] = clientCols.length;
+      clientCols.push(block);
+    }
+  });
+  const client = [0, 1, 2].map(n => clientCols.map(block => formatSampleValue(block, n)));
+  return buildOutputTable(p, client, bindings, answers);
+}
+
+function formatSuggestName(fileName) {
+  const base = String(fileName || 'profile').replace(/\.[^.]+$/, '');
+  const cleaned = base.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  return (cleaned || 'PROFILE').toUpperCase();
+}
+
+function formatOpen() {
+  const phase = document.getElementById('ph-format');
+  return !!(phase && phase.classList.contains('active'));
+}
+
+function formatRemember() {
+  FB.past.push(JSON.stringify(FB.profile));
+  if (FB.past.length > 40) FB.past.shift();
+  FB.future = [];
+}
+
+function openFormatBuilder() {
+  FB.profile = blankOutputProfile('');
+  FB.model = null;
+  FB.endMode = 'last';
+  FB.sel = null;
+  FB.past = [];
+  FB.future = [];
+  FB.drag = null;
+  FB.blockId = null;
+  FB.fileFormat = 'xlsx';
+  FB.sep = ';';
+  FB.enc = 'windows-1252';
+  document.body.classList.add('format-mode');
+  showPhase('format');
+  const fixed = document.getElementById('of-fixed-count');
+  if (fixed) { fixed.value = '0'; fixed.disabled = true; }
+  renderFormat();
+}
+
+function closeFormatBuilder() {
+  document.getElementById('of-type-pop').hidden = true;
+  document.getElementById('of-ghost').hidden = true;
+  document.getElementById('modal-format-save').classList.remove('open');
+  document.getElementById('modal-format-sheet').classList.remove('open');
+  showPhase('country');
+}
+
+function formatTakeFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const result = formatReadModel(reader.result, file.name);
+    if (!result.ok) {
+      FB.model = null;
+      FB.sel = null;
+      FB.blockId = null;
+      const fixed = document.getElementById('of-fixed-count');
+      if (fixed) { fixed.value = '0'; fixed.disabled = true; }
+      renderFormat();
+      document.getElementById('format-sheet-msg').textContent = result.message;
+      document.getElementById('modal-format-sheet').classList.add('open');
+      return;
+    }
+    FB.model = result.model;
+    FB.sel = null;
+    const fixed = document.getElementById('of-fixed-count');
+    if (fixed) fixed.disabled = false;
+    renderFormat();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderFormat() {
+  formatPaintChrome();
+  formatPaintModel();
+  formatPaintOutput();
+  formatPaintPop();
+}
+
+function formatPaintChrome() {
+  const hint = FB.profile ? formatSaveHint(FB.profile) : 'Tariff number is required to save';
+  const save = document.getElementById('of-save');
+  save.disabled = !!hint;
+  document.getElementById('of-save-reason').textContent = hint;
+  document.getElementById('of-undo').disabled = !FB.past.length;
+  document.getElementById('of-redo').disabled = !FB.future.length;
+  document.getElementById('of-end-fixed').classList.toggle('on', FB.endMode === 'fixed');
+  document.getElementById('of-end-last').classList.toggle('on', FB.endMode !== 'fixed');
+  document.getElementById('of-step-1').className = 'of-step' + (FB.model ? ' done' : ' on');
+  document.getElementById('of-step-2').className = 'of-step' + (FB.model && hint ? ' on' : '');
+  document.getElementById('of-step-3').className = 'of-step' + (!hint && FB.profile ? ' on' : '');
+  const n = FB.profile && FB.profile.fixedRows ? FB.profile.fixedRows.length : 0;
+  document.getElementById('of-fixed-label').textContent = n === 1
+    ? 'Fixed row 1 copied from the model'
+    : (n ? ('Fixed rows 1-' + n + ' copied from the model') : '');
+  const count = document.getElementById('of-fixed-count');
+  if (count && document.activeElement !== count) count.value = String(n);
+}
+
+function formatPaintModel() {
+  const host = document.getElementById('of-model');
+  const drop = document.getElementById('of-drop');
+  const hint = document.getElementById('of-hint');
+  host.innerHTML = '';
+  if (!FB.model) {
+    host.hidden = true;
+    drop.hidden = false;
+    hint.hidden = true;
+    return;
+  }
+  host.hidden = false;
+  drop.hidden = true;
+  hint.hidden = false;
+  const view = formatView(FB.model);
+  const table = document.createElement('table');
+  const head = document.createElement('tr');
+  head.appendChild(document.createElement('th'));
+  for (let c = 0; c < view.cols; c++) {
+    const th = document.createElement('th');
+    th.className = 'of-m-col';
+    th.dataset.c = String(c);
+    th.textContent = ofIndexToLetter(c);
+    head.appendChild(th);
+  }
+  table.appendChild(head);
+  for (let r = 0; r < view.rows; r++) {
+    const tr = document.createElement('tr');
+    const rh = document.createElement('th');
+    rh.className = 'of-m-row of-rn';
+    rh.dataset.r = String(r);
+    rh.textContent = String(r + 1);
+    tr.appendChild(rh);
+    for (let c = 0; c < view.cols; c++) {
+      const td = document.createElement('td');
+      td.className = 'of-m-cell';
+      td.dataset.c = String(c);
+      td.dataset.r = String(r);
+      td.textContent = FB.model.rows[r][c] || '';
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+  host.appendChild(table);
+  formatPaintSel();
+}
+
+function formatPaintSel() {
+  document.querySelectorAll('.of-m-cell, .of-m-col').forEach(el => el.classList.remove('of-sel'));
+  if (!FB.sel) return;
+  const c1 = Math.min(FB.sel.c1, FB.sel.c2);
+  const c2 = Math.max(FB.sel.c1, FB.sel.c2);
+  const r1 = Math.min(FB.sel.r1, FB.sel.r2);
+  const r2 = Math.max(FB.sel.r1, FB.sel.r2);
+  document.querySelectorAll('.of-m-cell').forEach(el => {
+    const c = Number(el.dataset.c);
+    const r = Number(el.dataset.r);
+    if (c >= c1 && c <= c2 && r >= r1 && r <= r2) el.classList.add('of-sel');
+  });
+}
+
+function formatPaintOutput() {
+  const host = document.getElementById('of-output');
+  host.innerHTML = '';
+  const profile = FB.profile || { fixedRows: [], columns: [] };
+  let cols = 8;
+  let gridRows = 12;
+  (profile.fixedRows || []).forEach(r => { cols = Math.max(cols, r.length); });
+  (profile.columns || []).forEach(block => {
+    cols = Math.max(cols, ofLetterToIndex(block.col) + 1);
+    const end = block.end && block.end.mode === 'fixed' ? block.end.row : Math.max(block.startRow + 6, 12);
+    gridRows = Math.max(gridRows, end);
+  });
+  cols = Math.min(Math.max(cols, 8), 12);
+  gridRows = Math.min(Math.max(gridRows, 12), 24);
+  const table = document.createElement('table');
+  const head = document.createElement('tr');
+  head.appendChild(document.createElement('th'));
+  for (let c = 0; c < cols; c++) {
+    const th = document.createElement('th');
+    th.textContent = ofIndexToLetter(c);
+    head.appendChild(th);
+  }
+  table.appendChild(head);
+  for (let r = 1; r <= gridRows; r++) {
+    const tr = document.createElement('tr');
+    const rh = document.createElement('th');
+    rh.textContent = String(r);
+    tr.appendChild(rh);
+    for (let c = 0; c < cols; c++) {
+      const td = document.createElement('td');
+      td.dataset.ofCell = '1';
+      td.dataset.c = String(c);
+      td.dataset.r = String(r);
+      const fixed = profile.fixedRows && r <= profile.fixedRows.length;
+      const block = fixed ? null : formatBlockAt(profile, c, r);
+      if (block) td.dataset.blockId = block.id;
+      if (fixed) {
+        td.textContent = profile.fixedRows[r - 1][c] == null ? '' : String(profile.fixedRows[r - 1][c]);
+      } else if (block && r === block.startRow) {
+        const name = document.createElement('span');
+        name.className = 'of-htext';
+        name.textContent = block.header;
+        const addr = document.createElement('span');
+        addr.className = 'of-addr';
+        addr.textContent = block.col + r;
+        td.appendChild(name);
+        td.appendChild(addr);
+      } else if (block) {
+        td.classList.add('of-data');
+        td.textContent = block.source && block.source.kind === 'fixed' ? String(block.source.value == null ? '' : block.source.value) : 'data';
+      }
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+  host.appendChild(table);
+  const base = host.getBoundingClientRect();
+  (profile.columns || []).forEach(block => {
+    const c = ofLetterToIndex(block.col);
+    const end = block.end && block.end.mode === 'fixed' ? block.end.row : gridRows;
+    const top = host.querySelector('[data-of-cell][data-c="' + c + '"][data-r="' + block.startRow + '"]');
+    const bot = host.querySelector('[data-of-cell][data-c="' + c + '"][data-r="' + Math.min(end, gridRows) + '"]');
+    if (!top || !bot) return;
+    const tr = top.getBoundingClientRect();
+    const br = bot.getBoundingClientRect();
+    const frame = document.createElement('div');
+    frame.className = 'of-frame' + (block.id === FB.blockId ? ' on' : '');
+    frame.style.left = (tr.left - base.left + host.scrollLeft) + 'px';
+    frame.style.top = (tr.top - base.top + host.scrollTop) + 'px';
+    frame.style.width = tr.width + 'px';
+    frame.style.height = (br.bottom - tr.top) + 'px';
+    host.appendChild(frame);
+  });
+}
+
+function formatEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text != null) el.textContent = text;
+  return el;
+}
+
+function formatPaintPop() {
+  const pop = document.getElementById('of-type-pop');
+  const block = FB.profile && FB.blockId ? FB.profile.columns.find(c => c.id === FB.blockId) : null;
+  if (!block) { pop.hidden = true; pop.innerHTML = ''; return; }
+  pop.innerHTML = '';
+  const types = outputFormatFieldTypes();
+  types.forEach(type => {
+    if (type.id === 'metier-other') pop.appendChild(formatEl('div', 'of-type-div'));
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'of-type';
+    btn.dataset.action = 'format-pick-type';
+    btn.dataset.type = type.id;
+    const used = type.once && FB.profile.columns.some(c => c.id !== block.id && c.type === type.id);
+    btn.disabled = used;
+    const label = formatEl('span', '', type.label);
+    if (block.type === type.id) label.style.fontWeight = '700';
+    btn.appendChild(label);
+    if (type.id === 'metier-tarifnr') btn.appendChild(formatEl('span', 'of-req', 'Required'));
+    else if (used) btn.appendChild(formatEl('span', 'of-used', 'Already used'));
+    else if (type.consolidate) btn.appendChild(formatEl('span', 'of-used', 'Used for consolidation'));
+    pop.appendChild(btn);
+  });
+  const opt = formatEl('div', 'of-opt');
+  opt.appendChild(formatEl('span', 'blk-lbl', 'Output header'));
+  const header = document.createElement('input');
+  header.className = 'inp';
+  header.id = 'of-header-input';
+  header.value = block.header;
+  header.addEventListener('change', () => formatPatch({ header: header.value }));
+  opt.appendChild(header);
+  opt.appendChild(formatEl('span', 'blk-lbl', 'Source'));
+  const sources = formatEl('div', 'of-pills');
+  [['client', 'From the client file'], ['fixed', 'Fixed value'], ['ask', 'Ask me at conversion']].forEach(pair => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'of-pillbtn' + (block.source.kind === pair[0] ? ' on' : '');
+    b.dataset.action = 'format-source';
+    b.dataset.source = pair[0];
+    b.textContent = pair[1];
+    sources.appendChild(b);
+  });
+  opt.appendChild(sources);
+  if (block.source.kind === 'fixed') {
+    const value = document.createElement('input');
+    value.className = 'inp';
+    value.id = 'of-fixed-value';
+    value.placeholder = 'PAK';
+    value.value = block.source.value == null ? '' : String(block.source.value);
+    value.style.marginTop = '8px';
+    value.addEventListener('change', () => formatPatch({ source: { kind: 'fixed', value: value.value } }));
+    opt.appendChild(value);
+  }
+  if (block.type === 'metier-tarifnr') {
+    const label = formatEl('label', 'of-fixed');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.id = 'of-zeros';
+    box.checked = block.options.restoreLeadingZeros !== false;
+    box.addEventListener('change', () => formatPatch({ options: { restoreLeadingZeros: box.checked } }));
+    label.appendChild(box);
+    label.appendChild(document.createTextNode('Restore missing leading zeros (never shortens the code)'));
+    opt.appendChild(label);
+  }
+  if (block.type === 'metier-preference') {
+    opt.appendChild(formatEl('span', 'blk-lbl', 'Preference'));
+    const row = formatEl('div', 'of-pills');
+    const yes = document.createElement('input');
+    yes.className = 'inp';
+    yes.id = 'of-yes';
+    yes.value = block.options.yesValue == null ? '1' : String(block.options.yesValue);
+    yes.style.maxWidth = '80px';
+    const no = document.createElement('input');
+    no.className = 'inp';
+    no.id = 'of-no';
+    no.value = block.options.noValue == null ? '0' : String(block.options.noValue);
+    no.style.maxWidth = '80px';
+    const commit = () => formatPatch({ options: {
+      yesValue: formatPrefValue(yes.value, 1),
+      noValue: formatPrefValue(no.value, 0),
+    } });
+    yes.addEventListener('change', commit);
+    no.addEventListener('change', commit);
+    row.appendChild(formatEl('span', 'of-muted', 'If yes'));
+    row.appendChild(yes);
+    row.appendChild(formatEl('span', 'of-muted', 'If no'));
+    row.appendChild(no);
+    opt.appendChild(row);
+  }
+  if (block.type === 'metier-invoice-date') {
+    opt.appendChild(formatEl('div', 'of-muted', 'DD.MM.YYYY'));
+  }
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'of-link';
+  remove.dataset.action = 'format-remove';
+  remove.textContent = 'Remove';
+  opt.appendChild(remove);
+  pop.appendChild(opt);
+  pop.hidden = false;
+  const anchor = document.querySelector('#of-output [data-block-id="' + block.id + '"]');
+  const rect = anchor ? anchor.getBoundingClientRect() : { right: 24, top: 80 };
+  const maxH = Math.max(240, window.innerHeight - 80);
+  pop.style.maxHeight = maxH + 'px';
+  pop.style.left = Math.max(8, Math.min(rect.right + 8, window.innerWidth - 296)) + 'px';
+  pop.style.top = '64px';
+}
+
+function formatPrefValue(raw, fallback) {
+  const text = String(raw == null ? '' : raw).trim();
+  if (!text) return fallback;
+  const n = Number(text);
+  return text !== '' && !isNaN(n) ? n : text;
+}
+
+function formatPatch(patch) {
+  if (!FB.blockId) return { ok: false };
+  const moved = moveOutputBlock(FB.profile, FB.blockId, patch);
+  if (!moved.ok) return moved;
+  formatRemember();
+  FB.profile = moved.profile;
+  renderFormat();
+  return moved;
+}
+
+function formatUndo() {
+  if (!FB.past.length) return;
+  FB.future.push(JSON.stringify(FB.profile));
+  FB.profile = JSON.parse(FB.past.pop());
+  FB.blockId = null;
+  renderFormat();
+}
+function formatRedo() {
+  if (!FB.future.length) return;
+  FB.past.push(JSON.stringify(FB.profile));
+  FB.profile = JSON.parse(FB.future.pop());
+  FB.blockId = null;
+  renderFormat();
+}
+
+function formatSetFixedCount(value) {
+  if (!FB.model) return;
+  const n = Math.max(0, Math.min(30, parseInt(value, 10) || 0));
+  const rows = [];
+  for (let r = 0; r < n && r < FB.model.rows.length; r++) rows.push(FB.model.rows[r].slice(0, FB.model.cols));
+  const next = normalizeOutputProfile(Object.assign({}, FB.profile, { fixedRows: rows }));
+  for (let i = 0; i < next.columns.length; i++) {
+    if (ofParkingError(next.fixedRows, [], next.columns[i])) {
+      document.getElementById('of-fixed-count').value = String(FB.profile.fixedRows.length);
+      return;
+    }
+  }
+  formatRemember();
+  FB.profile = next;
+  renderFormat();
+}
+
+function formatDraftProfile() {
+  return normalizeOutputProfile(Object.assign({}, FB.profile, {
+    format: FB.fileFormat,
+    csvSeparator: FB.sep,
+    encoding: FB.enc,
+  }));
+}
+
+function formatPaintFilePills() {
+  document.querySelectorAll('[data-action="format-pick-file"]').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.format === FB.fileFormat);
+  });
+  document.querySelectorAll('[data-action="format-pick-sep"]').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.sep === FB.sep);
+  });
+  document.querySelectorAll('[data-action="format-pick-enc"]').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.enc === FB.enc);
+  });
+  document.getElementById('of-csv-opts').hidden = FB.fileFormat !== 'csv';
+}
+
+function formatOpenSave() {
+  if (formatSaveHint(FB.profile)) return;
+  const input = document.getElementById('of-name');
+  if (!input.value) input.value = formatSuggestName(FB.model && FB.model.name);
+  FB.fileFormat = FB.profile.format || 'xlsx';
+  FB.sep = FB.profile.csvSeparator || ';';
+  FB.enc = FB.profile.encoding || 'windows-1252';
+  formatPaintFilePills();
+  document.getElementById('of-dialog-reason').textContent = '';
+  document.getElementById('modal-format-save').classList.add('open');
+}
+
+function formatConfirmSave() {
+  const draft = formatDraftProfile();
+  draft.name = document.getElementById('of-name').value.trim();
+  const saved = saveOutputFormat(draft);
+  if (!saved.ok) {
+    document.getElementById('of-dialog-reason').textContent = saved.errors[0] || '';
+    return;
+  }
+  FB.profile = saved.profile;
+  document.getElementById('modal-format-save').classList.remove('open');
+  renderFormat();
+}
+
+function formatDownloadTest() {
+  const draft = formatDraftProfile();
+  draft.name = document.getElementById('of-name').value.trim() || formatSuggestName(FB.model && FB.model.name);
+  const built = formatTestFile(draft);
+  const blob = new Blob([built.bytes], { type: 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = draft.name + '_test.' + (built.format || 'xlsx');
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+function formatOnDown(e) {
+  if (!formatOpen() || e.button !== 0 || !FB.model) return;
+  const col = e.target.closest('.of-m-col');
+  const row = e.target.closest('.of-m-row');
+  const cell = e.target.closest('.of-m-cell');
+  if (!col && !row && !cell) return;
+  const view = formatView(FB.model);
+  if (col) FB.sel = { c1: Number(col.dataset.c), c2: Number(col.dataset.c), r1: 0, r2: view.rows - 1 };
+  else if (row) FB.sel = { c1: 0, c2: view.cols - 1, r1: Number(row.dataset.r), r2: Number(row.dataset.r) };
+  else FB.sel = { c1: Number(cell.dataset.c), c2: Number(cell.dataset.c), r1: Number(cell.dataset.r), r2: Number(cell.dataset.r) };
+  FB.drag = { x: e.clientX, y: e.clientY, moved: false, pointer: e.pointerId, snap: null };
+  formatPaintSel();
+  e.preventDefault();
+}
+
+function formatOnMove(e) {
+  if (!FB.drag || e.pointerId !== FB.drag.pointer) return;
+  if (!FB.drag.moved && Math.hypot(e.clientX - FB.drag.x, e.clientY - FB.drag.y) < 6) return;
+  if (!FB.drag.moved) {
+    FB.blockId = null;
+    document.getElementById('of-type-pop').hidden = true;
+  }
+  FB.drag.moved = true;
+  const ghost = document.getElementById('of-ghost');
+  const note = document.getElementById('of-park-note');
+  const hit = document.elementFromPoint(e.clientX, e.clientY);
+  const cell = hit && hit.closest('[data-of-cell]');
+  if (!cell || !FB.sel) {
+    ghost.hidden = true;
+    note.hidden = true;
+    FB.drag.snap = null;
+    return;
+  }
+  const snapC = Number(cell.dataset.c);
+  const snapR = Number(cell.dataset.r);
+  const blocks = formatSelectionBlocks(FB.model, FB.sel, snapC, snapR, FB.endMode);
+  const preview = formatPreviewDrop(FB.profile, blocks);
+  FB.drag.snap = { c: snapC, r: snapR, ok: preview.ok };
+  const rect = cell.getBoundingClientRect();
+  const single = FB.sel.c1 === FB.sel.c2 && FB.sel.r1 === FB.sel.r2;
+  const spanC = Math.abs(FB.sel.c2 - FB.sel.c1) + 1;
+  const spanR = Math.abs(FB.sel.r2 - FB.sel.r1) + 1;
+  const board = document.getElementById('of-output').getBoundingClientRect();
+  const height = (!single && FB.endMode !== 'fixed')
+    ? Math.max(rect.height * 4, board.bottom - rect.top - 6)
+    : rect.height * (single ? 1 : spanR);
+  ghost.style.left = rect.left + 'px';
+  ghost.style.top = rect.top + 'px';
+  ghost.style.width = (rect.width * spanC) + 'px';
+  ghost.style.height = Math.max(24, height) + 'px';
+  ghost.hidden = false;
+  ghost.classList.toggle('bad', !preview.ok);
+  note.hidden = preview.ok;
+}
+
+function formatOnUp(e) {
+  if (!FB.drag || e.pointerId !== FB.drag.pointer) return;
+  const drag = FB.drag;
+  FB.drag = null;
+  FB.justDragged = drag.moved;
+  document.getElementById('of-ghost').hidden = true;
+  document.getElementById('of-park-note').hidden = true;
+  if (drag.moved && drag.snap && drag.snap.ok && FB.sel) {
+    const blocks = formatSelectionBlocks(FB.model, FB.sel, drag.snap.c, drag.snap.r, FB.endMode);
+    const preview = formatPreviewDrop(FB.profile, blocks);
+    if (preview.ok) {
+      formatRemember();
+      FB.profile = preview.profile;
+      FB.blockId = null;
+      renderFormat();
+      return;
+    }
+  }
+}
+
+document.addEventListener('pointerdown', formatOnDown);
+document.addEventListener('pointermove', formatOnMove);
+document.addEventListener('pointerup', formatOnUp);
+document.addEventListener('click', e => {
+  if (!formatOpen()) return;
+  if (e.target.closest('#of-type-pop')) return;
+  if (FB.justDragged) { FB.justDragged = false; return; }
+  const cell = e.target.closest('[data-of-cell]');
+  if (cell && cell.dataset.blockId) {
+    FB.blockId = cell.dataset.blockId;
+    renderFormat();
+    return;
+  }
+  if (!cell && FB.blockId && !e.target.closest('[data-action]')) {
+    FB.blockId = null;
+    document.getElementById('of-type-pop').hidden = true;
+  }
+});
+document.addEventListener('keydown', e => {
+  if (!formatOpen()) return;
+  if (e.target && e.target.matches && e.target.matches('input, textarea')) return;
+  const key = e.key.toLowerCase();
+  if ((e.metaKey || e.ctrlKey) && key === 'z') { e.preventDefault(); if (e.shiftKey) formatRedo(); else formatUndo(); }
+  if ((e.metaKey || e.ctrlKey) && key === 'y') { e.preventDefault(); formatRedo(); }
+});
+
+const ofDrop = document.getElementById('of-drop');
+const ofFile = document.getElementById('of-file');
+const ofModelWin = document.getElementById('of-model-win');
+ofDrop.addEventListener('click', () => ofFile.click());
+ofFile.addEventListener('change', () => { if (ofFile.files[0]) formatTakeFile(ofFile.files[0]); ofFile.value = ''; });
+ofModelWin.addEventListener('dragover', e => {
+  if (!e.dataTransfer || !e.dataTransfer.types || ![...e.dataTransfer.types].includes('Files')) return;
+  e.preventDefault();
+  ofDrop.classList.add('over');
+});
+ofModelWin.addEventListener('dragleave', () => ofDrop.classList.remove('over'));
+ofModelWin.addEventListener('drop', e => {
+  if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+  e.preventDefault();
+  ofDrop.classList.remove('over');
+  formatTakeFile(e.dataTransfer.files[0]);
+});
+document.getElementById('of-fixed-count').addEventListener('change', e => formatSetFixedCount(e.target.value));
+
+
 // ── data-action dispatcher ────────────────────────────────────────────────────
 // Single delegated click listener — replaces all inline onclick= attributes.
 // To wire a new action: add an entry here and use data-action="key" in HTML.
@@ -5761,12 +6647,41 @@ function importOutputFormat(json) {
     'skip-betrieblicheid':   () => submitBetrieblicheID(true),
     'clear-url':             () => clearProfileUrl(),
     'toggle-country':        () => toggleCountryDropdown(),
+    'open-format-builder':   () => openFormatBuilder(),
+    'format-back':           () => closeFormatBuilder(),
+    'format-undo':           () => formatUndo(),
+    'format-redo':           () => formatRedo(),
+    'format-end-fixed':      () => { FB.endMode = 'fixed'; formatPaintChrome(); },
+    'format-end-last':       () => { FB.endMode = 'last'; formatPaintChrome(); },
+    'format-open-save':      () => formatOpenSave(),
+    'close-format-save':     () => document.getElementById('modal-format-save').classList.remove('open'),
+    'close-format-sheet':    () => document.getElementById('modal-format-sheet').classList.remove('open'),
+    'format-confirm-save':   () => formatConfirmSave(),
+    'format-test-file':      () => formatDownloadTest(),
+    'format-pick-file':      el => { FB.fileFormat = el.dataset.format; formatPaintFilePills(); },
+    'format-pick-sep':       el => { FB.sep = el.dataset.sep; formatPaintFilePills(); },
+    'format-pick-enc':       el => { FB.enc = el.dataset.enc; formatPaintFilePills(); },
+    'format-pick-type':      el => { if (!el.disabled) formatPatch({ type: el.dataset.type }); },
+    'format-source':         el => {
+      const kind = el.dataset.source;
+      if (kind === 'fixed') formatPatch({ source: { kind: 'fixed', value: '' } });
+      else if (kind === 'ask') formatPatch({ source: { kind: 'ask' } });
+      else formatPatch({ source: { kind: 'client' } });
+    },
+    'format-remove':         () => {
+      const removed = removeOutputBlock(FB.profile, FB.blockId);
+      if (!removed.ok) return;
+      formatRemember();
+      FB.profile = removed.profile;
+      FB.blockId = null;
+      renderFormat();
+    },
   };
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-action]');
     if (!el) return;
     const act = el.dataset.action;
-    if (ACTIONS[act]) { e.stopPropagation(); ACTIONS[act](); }
+    if (ACTIONS[act]) { e.stopPropagation(); ACTIONS[act](el); }
   });
 })();
 </script>
