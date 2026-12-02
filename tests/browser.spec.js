@@ -155,3 +155,47 @@ test('an xls upload is exported as xlsx', async ({ page }) => {
   expect(download.suggestedFilename()).toBe('lines_LINEDROP.xlsx');
   await page.screenshot({ path: path.join(shots, '06-xls-exported.png'), fullPage: true });
 });
+
+test('Germany still converts a mapped file', async ({ page }) => {
+  const columns = [
+    'Warennr',
+    'Artikelnr',
+    'Menge',
+    'Preis',
+    'Ursprungsland',
+    'Eigenmasse',
+    'Rohmasse',
+    'Warenbezeichnung',
+  ];
+  await openClean(page);
+  await page.locator('.country-card', { hasText: 'DBH Upload' }).click();
+  await expect(page.locator('#ph-upload')).toHaveClass(/active/);
+  await page.setInputFiles('#file-input', path.join(root, 'tests/fixtures/de-sample.csv'));
+  await expect(page.locator('.file-row')).toContainText('de-sample.csv');
+  await page.locator('#map-columns-btn').click();
+  await expect(page.locator('#ph-mapping')).toHaveClass(/active/);
+  for (const name of columns) {
+    const exact = new RegExp(`^${escapeRegExp(name)}$`);
+    await page.locator('#pool .marble', { hasText: exact }).click();
+    await page.locator('#targets .target', { hasText: exact }).click();
+  }
+  await page.locator('[data-action="go-configure"]').click();
+  await expect(page.locator('#ph-configure')).toHaveClass(/active/);
+  await page.locator('#colli-input').fill('3');
+  await page.locator('#gen-btn').click();
+  await expect(page.locator('#modal-pr')).toHaveClass(/open/);
+  await page.locator('.pr-option', { hasText: 'No preference' }).click();
+  await expect(page.locator('#modal-betrieblicheid')).toHaveClass(/open/);
+  await page.locator('#betrieblicheid-input').fill('BID1');
+  await page.locator('[data-action="submit-betrieblicheid"]').click();
+  await expect(page.locator('#ph-edit')).toHaveClass(/active/, { timeout: 15000 });
+  await expect.poll(async () => {
+    return page.locator('#edit-tbody input').evaluateAll(els => els.map(el => el.value));
+  }).toContain('Cable');
+  const values = await page.locator('#edit-tbody input').evaluateAll(els => els.map(el => el.value));
+  expect(values).toContain('Cable');
+  expect(values).toContain('84713000');
+  expect(values).toContain('100');
+  expect(values).toContain('BID1');
+  await page.screenshot({ path: path.join(shots, '07-germany-grid.png'), fullPage: true });
+});

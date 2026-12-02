@@ -5120,6 +5120,617 @@ document.getElementById('edit-back-btn')?.addEventListener('click',()=>showPhase
 // add-row handled inline in tbody
 
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// OUTPUT FORMAT ENGINE
+// ═══════════════════════════════════════════════════════════════════════════════
+// A user-built output format: an ordered list of columns placed on a sheet.
+// Nothing in the page calls this yet. Switzerland and Germany keep their own
+// generators. Mapping profiles stay in ld_profiles_v1. These profiles use
+// ld_output_formats_v1 so the two lists cannot overwrite each other.
+//
+// A block's start row is the header cell. Data occupies the cells under it,
+// down to a fixed end row or through the last client row. An occupied cell
+// stays occupied until that block is moved or removed.
+
+const OF_STORAGE_KEY = 'ld_output_formats_v1';
+const OF_CAP = 25;
+const OF_MULTI_SHEET = 'This file has several sheets. Use a file with a single sheet.';
+
+const OF_FIELD_TYPES = [
+  { id:'metier-tarifnr',              token:'tarifnr',         label:'Tariff number',         once:true,  consolidate:true,  role:'group' },
+  { id:'metier-article',              token:'article',         label:'Article number',        once:true,  consolidate:true,  role:'article' },
+  { id:'metier-tarifnr-key',          token:'tarifnrKey',      label:'Tariff key',            once:true,  consolidate:true,  role:'keep' },
+  { id:'metier-preference',           token:'preference',      label:'Preference',            once:true,  consolidate:true,  role:'group' },
+  { id:'metier-origins',              token:'origins',         label:'Country of origin',     once:true,  consolidate:true,  role:'group' },
+  { id:'metier-goods',                token:'goods',           label:'Goods description',     once:true,  consolidate:true,  role:'text' },
+  { id:'metier-value',                token:'value',           label:'Value',                 once:true,  consolidate:true,  role:'sum' },
+  { id:'metier-currency',             token:'currency',        label:'Currency',              once:true,  consolidate:false, role:'' },
+  { id:'metier-gross-weight',         token:'grossWeight',     label:'Gross weight',          once:true,  consolidate:true,  role:'sum' },
+  { id:'metier-net-weight',           token:'netWeight',       label:'Net weight',            once:true,  consolidate:true,  role:'sum' },
+  { id:'metier-quantities',           token:'quantities',      label:'Quantity',              once:true,  consolidate:true,  role:'sum' },
+  { id:'metier-invoice-number',       token:'invoiceNumber',   label:'Invoice number',        once:true,  consolidate:false, role:'' },
+  { id:'metier-packages',             token:'packages',        label:'Number of packages',    once:true,  consolidate:false, role:'' },
+  { id:'metier-internal-reference',   token:'internalReference', label:'Internal reference',  once:true,  consolidate:false, role:'' },
+  { id:'metier-invoice-date',         token:'invoiceDate',     label:'Invoice date',          once:true,  consolidate:false, role:'' },
+  { id:'metier-other',                token:'other',           label:'Other',                 once:false, consolidate:false, role:'' },
+];
+OF_FIELD_TYPES.forEach(t => Object.freeze(t));
+Object.freeze(OF_FIELD_TYPES);
+
+// Column index in the Switzerland row that consolidateRows already understands.
+// Fields that are not listed are not sent into that grouper.
+const OF_LD_COL = {
+  'metier-tarifnr': 4,
+  'metier-article': 5,
+  'metier-tarifnr-key': 6,
+  'metier-preference': 7,
+  'metier-origins': 8,
+  'metier-goods': 9,
+  'metier-value': 10,
+  'metier-gross-weight': 12,
+  'metier-net-weight': 13,
+  'metier-quantities': 14,
+};
+
+let _ofSeq = 0;
+function ofNewId(prefix) {
+  _ofSeq += 1;
+  return prefix + _ofSeq.toString(36) + Math.random().toString(36).slice(2, 8);
+}
+function ofClone(v) { return JSON.parse(JSON.stringify(v)); }
+function ofFieldType(id) { return OF_FIELD_TYPES.find(t => t.id === id) || null; }
+
+function outputFormatFieldTypes() { return OF_FIELD_TYPES; }
+function outputFormatFieldType(id) { return ofFieldType(id); }
+function outputFormatsStorageKey() { return OF_STORAGE_KEY; }
+
+function ofDefaultOptions(typeId) {
+  if (typeId === 'metier-tarifnr') return { restoreLeadingZeros: true };
+  if (typeId === 'metier-preference') return { mode: 'yesno', yesValue: 1, noValue: 0 };
+  if (typeId === 'metier-invoice-date') return { dateFormat: 'DD.MM.YYYY' };
+  if (typeId === 'metier-value' || typeId === 'metier-gross-weight' || typeId === 'metier-net-weight' || typeId === 'metier-quantities') {
+    return { decimal: true };
+  }
+  return {};
+}
+
+function ofLetterToIndex(letter) {
+  const s = String(letter || '').trim().toUpperCase();
+  if (!/^[A-Z]+$/.test(s)) return -1;
+  let n = 0;
+  for (let i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+  return n - 1;
+}
+function ofIndexToLetter(index) {
+  let n = index + 1, s = '';
+  while (n > 0) {
+    const m = (n - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+function ofColumnLetter(col) {
+  if (typeof col === 'number' && isFinite(col) && col >= 0 && Math.floor(col) === col) return ofIndexToLetter(col);
+  return String(col == null ? '' : col).trim().toUpperCase();
+}
+function ofIsRow(n) { return Number.isInteger(n) && n >= 1; }
+
+function ofNormalizeEncoding(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase();
+  if (s === 'utf-8' || s === 'utf8') return 'utf-8';
+  if (s === 'windows-1252' || s === 'cp1252' || s === 'windows1252') return 'windows-1252';
+  return v == null || v === '' ? 'windows-1252' : v;
+}
+function ofNormalizeSeparator(v) {
+  if (v == null || v === '') return ';';
+  return v;
+}
+
+function ofNormalizeBlock(block, mint) {
+  const b = block || {};
+  const type = b.type == null ? '' : String(b.type);
+  let end = { mode: 'last' };
+  if (b.end && b.end.mode === 'fixed') end = { mode: 'fixed', row: Number(b.end.row) };
+  else if (b.end && b.end.mode && b.end.mode !== 'last') end = { mode: String(b.end.mode), row: Number(b.end.row) };
+  let kind = 'client';
+  if (b.source && b.source.kind) kind = String(b.source.kind);
+  let source = { kind: kind };
+  if (kind === 'fixed') {
+    const has = b.source && Object.prototype.hasOwnProperty.call(b.source, 'value');
+    source = { kind: 'fixed', value: has ? b.source.value : '' };
+  } else if (kind === 'ask') source = { kind: 'ask' };
+  else if (kind === 'client') source = { kind: 'client' };
+  const options = Object.assign({}, ofDefaultOptions(type), b.options || {});
+  if (type === 'metier-tarifnr') options.restoreLeadingZeros = options.restoreLeadingZeros !== false;
+  return {
+    id: b.id ? String(b.id) : (mint ? ofNewId('b') : ''),
+    col: ofColumnLetter(b.col),
+    startRow: Number(b.startRow),
+    end: end,
+    header: b.header == null ? '' : String(b.header),
+    source: source,
+    type: type,
+    options: options,
+  };
+}
+
+function ofNormalizeFixedRows(rows) {
+  if (!Array.isArray(rows)) return [];
+  return rows.map(r => Array.isArray(r) ? r.map(c => c == null ? '' : c) : []);
+}
+
+function normalizeOutputProfile(profile) {
+  const p = profile || {};
+  return {
+    id: p.id ? String(p.id) : '',
+    name: p.name == null ? '' : String(p.name).trim(),
+    format: p.format == null || p.format === '' ? 'xlsx' : p.format,
+    csvSeparator: ofNormalizeSeparator(p.csvSeparator),
+    encoding: ofNormalizeEncoding(p.encoding),
+    fixedRows: ofNormalizeFixedRows(p.fixedRows),
+    columns: Array.isArray(p.columns) ? p.columns.map(c => ofNormalizeBlock(c, false)) : [],
+  };
+}
+
+function blankOutputProfile(name) {
+  return normalizeOutputProfile({
+    id: ofNewId('of'),
+    name: name || '',
+    format: 'xlsx',
+    csvSeparator: ';',
+    encoding: 'windows-1252',
+    fixedRows: [],
+    columns: [],
+  });
+}
+
+function ofBlockRange(block) {
+  return {
+    col: ofLetterToIndex(block.col),
+    start: block.startRow,
+    end: block.end && block.end.mode === 'fixed' ? block.end.row : Infinity,
+  };
+}
+function ofRangesHit(a, b) {
+  if (a.col < 0 || b.col < 0 || a.col !== b.col) return false;
+  if (!ofIsRow(a.start) || !ofIsRow(b.start)) return false;
+  const aEnd = a.end === Infinity ? Infinity : a.end;
+  const bEnd = b.end === Infinity ? Infinity : b.end;
+  if (a.end !== Infinity && !ofIsRow(a.end)) return false;
+  if (b.end !== Infinity && !ofIsRow(b.end)) return false;
+  return a.start <= bEnd && b.start <= aEnd;
+}
+function ofParkingError(fixedRows, blocks, candidate) {
+  const range = ofBlockRange(candidate);
+  if (range.col < 0 || !ofIsRow(range.start)) return '';
+  if (fixedRows.length && range.start <= fixedRows.length) return 'These cells are already used.';
+  for (const other of blocks) {
+    if (ofRangesHit(range, ofBlockRange(other))) return 'These cells are already used.';
+  }
+  return '';
+}
+function ofTypeConflict(columns, block) {
+  if (!block.type || block.type === 'metier-other') return '';
+  const known = ofFieldType(block.type);
+  if (!known || !known.once) return '';
+  if (columns.some(c => c.type === block.type)) return known.label + ' is already used.';
+  return '';
+}
+
+function validateOutputProfile(profile) {
+  const p = normalizeOutputProfile(profile);
+  const errors = [];
+  if (!p.name) errors.push('A profile needs a name.');
+  if (p.format !== 'csv' && p.format !== 'xls' && p.format !== 'xlsx') errors.push('Choose CSV, XLS, or XLSX.');
+  if (p.csvSeparator !== ';' && p.csvSeparator !== ',') errors.push('The CSV separator must be a semicolon or a comma.');
+  if (p.encoding !== 'utf-8' && p.encoding !== 'windows-1252') errors.push('The CSV encoding must be UTF-8 or Windows-1252.');
+  const seen = new Set();
+  p.columns.forEach(block => {
+    if (block.id) {
+      if (seen.has(block.id)) errors.push('Two blocks use the same id.');
+      seen.add(block.id);
+    }
+    if (ofLetterToIndex(block.col) < 0) errors.push('A block needs a column.');
+    if (!ofIsRow(block.startRow)) errors.push('A block needs a start row.');
+    if (!block.end || (block.end.mode !== 'last' && block.end.mode !== 'fixed')) {
+      errors.push('Choose a fixed cell or the last row of data.');
+    } else if (block.end.mode === 'fixed' && (!ofIsRow(block.end.row) || block.end.row < block.startRow)) {
+      errors.push('The end cell is above the start cell.');
+    }
+    if (block.source.kind !== 'client' && block.source.kind !== 'fixed' && block.source.kind !== 'ask') {
+      errors.push('Choose where the column comes from.');
+    }
+    if (!block.type) errors.push('Choose a field type for column ' + (block.col || '?') + '.');
+    else if (!ofFieldType(block.type)) errors.push('Unknown field type.');
+    if (block.type === 'metier-preference') {
+      const mode = block.options.mode;
+      if (mode !== 'yesno' && mode !== '10' && mode !== 'eu' && mode !== 'all1' && mode !== 'all0') {
+        errors.push('Choose a preference mode.');
+      }
+    }
+    if (block.type === 'metier-invoice-date' && block.options.dateFormat !== 'DD.MM.YYYY') {
+      errors.push('Invoice date uses DD.MM.YYYY.');
+    }
+  });
+  const typed = p.columns.filter(b => b.type && b.type !== 'metier-other');
+  OF_FIELD_TYPES.forEach(t => {
+    if (!t.once) return;
+    if (typed.filter(b => b.type === t.id).length > 1) errors.push(t.label + ' is already used.');
+  });
+  if (!p.columns.some(b => b.type === 'metier-tarifnr')) errors.push('Tariff number is required on the profile.');
+  for (let i = 0; i < p.columns.length; i++) {
+    const park = ofParkingError(p.fixedRows, p.columns.slice(0, i), p.columns[i]);
+    if (park) { errors.push(park); break; }
+  }
+  return { ok: errors.length === 0, errors: errors, profile: p };
+}
+
+function placeOutputBlock(profile, block) {
+  const p = normalizeOutputProfile(profile);
+  const b = ofNormalizeBlock(block, true);
+  const typeErr = ofTypeConflict(p.columns, b);
+  if (typeErr) return { ok: false, error: typeErr, profile: p };
+  const park = ofParkingError(p.fixedRows, p.columns, b);
+  if (park) return { ok: false, error: park, profile: p };
+  p.columns.push(b);
+  return { ok: true, error: '', profile: p };
+}
+
+function moveOutputBlock(profile, blockId, patch) {
+  const p = normalizeOutputProfile(profile);
+  const idx = p.columns.findIndex(c => c.id === blockId);
+  if (idx < 0) return { ok: false, error: 'That block is not on the profile.', profile: p };
+  const moved = ofNormalizeBlock(Object.assign({}, p.columns[idx], patch || {}, { id: blockId }), false);
+  const others = p.columns.filter(c => c.id !== blockId);
+  const typeErr = ofTypeConflict(others, moved);
+  if (typeErr) return { ok: false, error: typeErr, profile: p };
+  const park = ofParkingError(p.fixedRows, others, moved);
+  if (park) return { ok: false, error: park, profile: p };
+  p.columns[idx] = moved;
+  return { ok: true, error: '', profile: p };
+}
+
+function removeOutputBlock(profile, blockId) {
+  const p = normalizeOutputProfile(profile);
+  const next = p.columns.filter(c => c.id !== blockId);
+  if (next.length === p.columns.length) return { ok: false, error: 'That block is not on the profile.', profile: p };
+  p.columns = next;
+  return { ok: true, error: '', profile: p };
+}
+
+// Model file for the format builder. Today's client upload still asks which
+// sheet to use; this check is not part of that path.
+function rejectMultiSheetModel(sheetNames) {
+  const names = Array.isArray(sheetNames) ? sheetNames : [];
+  if (names.length > 1) return { ok: false, message: OF_MULTI_SHEET };
+  return { ok: true, message: '' };
+}
+function checkModelFile(arrayBuffer) {
+  try {
+    const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: false });
+    return rejectMultiSheetModel(wb.SheetNames);
+  } catch (e) {
+    return { ok: false, message: 'This file could not be read.' };
+  }
+}
+
+function ofTrim(raw) {
+  if (raw == null) return '';
+  return String(raw).trim();
+}
+
+// Tariff number. restoreLeadingZeros calls formatHsCode, which pads to 8
+// digits and never slices a longer code. Off keeps the typed characters,
+// including a short code and a code longer than 8. Empty is never accepted.
+function ofApplyTariff(raw, options) {
+  const restore = !options || options.restoreLeadingZeros !== false;
+  let value;
+  if (restore) {
+    const formatted = formatHsCode(raw);
+    value = formatted == null ? '' : String(formatted);
+  } else {
+    value = ofTrim(raw).replace(/^'+/, '');
+  }
+  return { value: value, error: hsValidate(value) };
+}
+
+function ofApplyPreference(raw, options, context) {
+  const opts = options || {};
+  const mode = opts.mode || 'yesno';
+  const origin = context && context.origin != null ? context.origin : '';
+  const bit = resolvePR(raw, mode, origin);
+  const yesValue = opts.yesValue != null ? opts.yesValue : 1;
+  const noValue = opts.noValue != null ? opts.noValue : 0;
+  return { value: bit === 1 ? yesValue : noValue, error: null };
+}
+
+function ofApplyOrigin(raw) {
+  return { value: sanitizeText(ofTrim(raw)).toUpperCase(), error: null };
+}
+function ofApplyGoods(raw) {
+  return { value: sanitizeText(ofTrim(raw)), error: null };
+}
+function ofApplyNumber(raw) {
+  // The only number rule in the program. The decimal switch is stored for the
+  // later screen; it does not round or strip decimals.
+  return { value: fmtNumStr(raw), error: null };
+}
+function ofApplyDate(raw) {
+  if (raw == null || raw === '') return { value: '', error: null };
+  if (raw instanceof Date) return { value: fmtDate(raw), error: null };
+  const s = ofTrim(raw);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (iso) return { value: iso[3] + '.' + iso[2] + '.' + iso[1], error: null };
+  return { value: s, error: null };
+}
+function ofApplyCurrency(raw) {
+  const s = ofTrim(raw);
+  return { value: s ? s.toUpperCase() : '', error: null };
+}
+function ofApplyText(raw) {
+  return { value: ofTrim(raw), error: null };
+}
+function ofApplyOther(raw) {
+  if (raw == null) return { value: '', error: null };
+  return { value: raw, error: null };
+}
+
+function applyOutputField(typeId, raw, options, context) {
+  const opts = Object.assign({}, ofDefaultOptions(typeId), options || {});
+  switch (typeId) {
+    case 'metier-tarifnr': return ofApplyTariff(raw, opts);
+    case 'metier-preference': return ofApplyPreference(raw, opts, context || {});
+    case 'metier-origins': return ofApplyOrigin(raw);
+    case 'metier-goods': return ofApplyGoods(raw);
+    case 'metier-value':
+    case 'metier-gross-weight':
+    case 'metier-net-weight':
+    case 'metier-quantities':
+    case 'metier-packages':
+      return ofApplyNumber(raw);
+    case 'metier-invoice-date': return ofApplyDate(raw);
+    case 'metier-currency': return ofApplyCurrency(raw);
+    case 'metier-article':
+    case 'metier-tarifnr-key':
+    case 'metier-invoice-number':
+    case 'metier-internal-reference':
+      return ofApplyText(raw);
+    case 'metier-other': return ofApplyOther(raw);
+    default:
+      return { value: raw == null ? '' : raw, error: typeId ? 'Unknown field type.' : 'Choose a field type.' };
+  }
+}
+
+function ofRawFor(block, index, clientRows, bindings, answers) {
+  if (block.source.kind === 'fixed') return block.source.value;
+  if (block.source.kind === 'ask') return Object.prototype.hasOwnProperty.call(answers, block.id) ? answers[block.id] : '';
+  const col = bindings[block.id];
+  if (col == null) return null;
+  const row = clientRows[index] || [];
+  return row[col] == null ? null : row[col];
+}
+
+function renderOutputGrid(profile, clientRows, bindings, answers) {
+  const checked = validateOutputProfile(profile);
+  const p = checked.profile;
+  const rowsIn = Array.isArray(clientRows) ? clientRows : [];
+  const bind = bindings || {};
+  const ans = answers || {};
+  const errors = checked.errors.slice();
+  const dataLen = rowsIn.length;
+  let maxR = p.fixedRows.length;
+  let maxC = 0;
+  p.fixedRows.forEach(r => { if (r.length > maxC) maxC = r.length; });
+
+  const placed = p.columns.map(block => {
+    const col = ofLetterToIndex(block.col);
+    const capacity = block.end.mode === 'fixed' ? Math.max(0, block.end.row - block.startRow) : dataLen;
+    const used = Math.min(capacity, dataLen);
+    if (block.end.mode === 'fixed' && dataLen > capacity) {
+      errors.push('Column ' + block.col + ' ends at row ' + block.end.row + '. ' + (dataLen - capacity) + ' rows do not fit.');
+    }
+    if (col >= 0) maxC = Math.max(maxC, col + 1);
+    if (ofIsRow(block.startRow)) maxR = Math.max(maxR, block.startRow + used);
+    return { block: block, col: col, used: used };
+  });
+
+  const grid = Array.from({ length: maxR }, () => Array(maxC).fill(''));
+  p.fixedRows.forEach((r, ri) => {
+    r.forEach((cell, ci) => { grid[ri][ci] = cell == null ? '' : cell; });
+  });
+
+  const originAt = [];
+  placed.forEach(item => {
+    if (item.block.type !== 'metier-origins' || item.col < 0) return;
+    for (let i = 0; i < item.used; i++) {
+      const raw = ofRawFor(item.block, i, rowsIn, bind, ans);
+      originAt[i] = applyOutputField(item.block.type, raw, item.block.options, {}).value;
+    }
+  });
+
+  const cellErrors = [];
+  placed.forEach(item => {
+    if (item.col < 0 || !ofIsRow(item.block.startRow)) return;
+    const headerIndex = item.block.startRow - 1;
+    if (headerIndex >= 0 && headerIndex < grid.length) grid[headerIndex][item.col] = item.block.header;
+    for (let i = 0; i < item.used; i++) {
+      const raw = ofRawFor(item.block, i, rowsIn, bind, ans);
+      const applied = applyOutputField(item.block.type, raw, item.block.options, { origin: originAt[i] || '' });
+      const at = item.block.startRow + i;
+      if (at >= 0 && at < grid.length) grid[at][item.col] = applied.value == null ? '' : applied.value;
+      if (applied.error) {
+        cellErrors.push({
+          column: item.block.col,
+          row: item.block.startRow + 1 + i,
+          type: item.block.type,
+          error: applied.error,
+        });
+      }
+    }
+  });
+  return {
+    ok: errors.length === 0 && cellErrors.length === 0,
+    errors: errors,
+    cellErrors: cellErrors,
+    rows: grid,
+  };
+}
+
+function ofCsvCell(value, sep) {
+  const s = String(value == null ? '' : value);
+  if (s.includes(sep) || s.includes('"') || s.includes('\n') || s.includes('\r')) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function ofGridToCsv(rows, sep) {
+  return rows.map(r => r.map(c => ofCsvCell(c, sep)).join(sep)).join('\r\n');
+}
+function ofUtf8(text) {
+  const bytes = [];
+  for (const ch of String(text)) {
+    const c = ch.codePointAt(0);
+    if (c < 0x80) bytes.push(c);
+    else if (c < 0x800) bytes.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F));
+    else if (c < 0x10000) bytes.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+    else bytes.push(0xF0 | (c >> 18), 0x80 | ((c >> 12) & 0x3F), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+  }
+  const out = new Uint8Array(bytes.length + 3);
+  out[0] = 0xEF; out[1] = 0xBB; out[2] = 0xBF;
+  bytes.forEach((b, i) => { out[i + 3] = b; });
+  return out;
+}
+function ofForceDigitText(ws) {
+  if (!ws['!ref']) return;
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  for (let r = range.s.r; r <= range.e.r; r++) {
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      const cell = ws[XLSX.utils.encode_cell({ r: r, c: c })];
+      if (cell && typeof cell.v === 'string' && /^\d+$/.test(cell.v)) {
+        cell.t = 's';
+        cell.z = '@';
+      }
+    }
+  }
+}
+function ofSheetBytes(rows, bookType) {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ofForceDigitText(ws);
+  XLSX.utils.book_append_sheet(wb, ws, 'Output');
+  return XLSX.write(wb, { type: 'array', bookType: bookType });
+}
+
+function buildOutputTable(profile, clientRows, bindings, answers) {
+  const grid = renderOutputGrid(profile, clientRows, bindings, answers);
+  const p = normalizeOutputProfile(profile);
+  if (p.format === 'csv') {
+    const text = ofGridToCsv(grid.rows, p.csvSeparator === ',' ? ',' : ';');
+    const bytes = p.encoding === 'utf-8' ? ofUtf8(text) : toCP1252(text);
+    return { ok: grid.ok, errors: grid.errors, cellErrors: grid.cellErrors, rows: grid.rows, text: text, bytes: bytes, format: 'csv' };
+  }
+  const bookType = p.format === 'xls' ? 'xls' : 'xlsx';
+  return {
+    ok: grid.ok, errors: grid.errors, cellErrors: grid.cellErrors, rows: grid.rows,
+    text: '', bytes: ofSheetBytes(grid.rows, bookType), format: bookType,
+  };
+}
+
+function ofRecordMap(profile, rec) {
+  if (Array.isArray(rec)) {
+    const map = {};
+    profile.columns.forEach((c, i) => { map[c.id] = rec[i]; });
+    return map;
+  }
+  return Object.assign({}, rec || {});
+}
+function ofFirstOfType(profile, map, typeId) {
+  const col = profile.columns.find(c => c.type === typeId);
+  if (!col) return '';
+  const v = map[col.id];
+  return v == null ? '' : v;
+}
+
+// Groups with the Switzerland consolidator. The character limit is that
+// country's setting (256 unless Settings changed it). Article numbers are
+// folded into the goods text, and the article column comes back empty, which
+// is what consolidateRows does today. Currency, invoice number, packages,
+// internal reference, invoice date, and Other are not part of the group.
+function consolidateOutputRows(profile, records, mode) {
+  const p = normalizeOutputProfile(profile);
+  const list = Array.isArray(records) ? records : [];
+  const ldRows = [];
+  const firstByKey = new Map();
+  let skipped = 0;
+  list.forEach(rec => {
+    const map = ofRecordMap(p, rec);
+    const ld = Array(21).fill('');
+    Object.keys(OF_LD_COL).forEach(typeId => {
+      const v = ofFirstOfType(p, map, typeId);
+      if (v !== '') ld[OF_LD_COL[typeId]] = v;
+    });
+    const tarif = String(ld[4] ?? '');
+    if (!tarif) { skipped += 1; return; }
+    const key = tarif + '\x01' + String(ld[8] ?? '') + '\x01' + String(ld[7] ?? '');
+    if (!firstByKey.has(key)) firstByKey.set(key, map);
+    ldRows.push(ld);
+  });
+  const consolidated = consolidateRows(ldRows, mode || 'light');
+  const rows = consolidated.map(r => {
+    const key = String(r[4] ?? '') + '\x01' + String(r[8] ?? '') + '\x01' + String(r[7] ?? '');
+    const extra = firstByKey.get(key) || {};
+    const out = {};
+    p.columns.forEach(col => {
+      if (Object.prototype.hasOwnProperty.call(OF_LD_COL, col.type)) out[col.id] = r[OF_LD_COL[col.type]];
+      else out[col.id] = extra[col.id] == null ? '' : extra[col.id];
+    });
+    return out;
+  });
+  return { rows: rows, skipped: skipped };
+}
+
+function loadOutputFormats() {
+  try { return JSON.parse(localStorage.getItem(OF_STORAGE_KEY) || '[]'); }
+  catch (e) { return []; }
+}
+function ofWriteFormats(list) {
+  const stored = list.slice(0, OF_CAP);
+  try { localStorage.setItem(OF_STORAGE_KEY, JSON.stringify(stored)); } catch (e) {}
+  return stored;
+}
+function ofSameFormatName(a, b) {
+  return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+}
+function saveOutputFormat(profile) {
+  const clean = normalizeOutputProfile(profile);
+  if (!clean.id) clean.id = ofNewId('of');
+  clean.columns.forEach(col => { if (!col.id) col.id = ofNewId('b'); });
+  const checked = validateOutputProfile(clean);
+  if (!checked.ok) return { ok: false, errors: checked.errors, profile: clean };
+  const list = loadOutputFormats().filter(item => item.id !== clean.id && !ofSameFormatName(item.name, clean.name));
+  list.unshift(clean);
+  return { ok: true, errors: [], profile: clean, profiles: ofWriteFormats(list) };
+}
+function deleteOutputFormat(id) {
+  const profiles = ofWriteFormats(loadOutputFormats().filter(p => p.id !== id));
+  return { ok: true, profiles: profiles };
+}
+function exportOutputFormat(profile) {
+  return JSON.stringify(normalizeOutputProfile(profile), null, 2);
+}
+function importOutputFormat(json) {
+  let data;
+  try { data = typeof json === 'string' ? JSON.parse(json) : json; }
+  catch (e) { return { ok: false, errors: ['This file is not valid JSON.'], profile: null }; }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return { ok: false, errors: ['This file is not an output profile.'], profile: null };
+  }
+  const clean = normalizeOutputProfile(data);
+  const checked = validateOutputProfile(clean);
+  if (!checked.ok) return { ok: false, errors: checked.errors, profile: clean };
+  return { ok: true, errors: [], profile: clean };
+}
+
+
 // ── data-action dispatcher ────────────────────────────────────────────────────
 // Single delegated click listener — replaces all inline onclick= attributes.
 // To wire a new action: add an entry here and use data-action="key" in HTML.
