@@ -409,8 +409,11 @@ body.format-mode .hdr{max-width:1080px;width:100%;margin-left:auto;margin-right:
 .of-step.on{background:var(--blue);color:#fff}
 .of-step.done{color:var(--text);background:rgba(0,0,0,.06)}
 .of-bar-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
-.of-reason{font-size:12px;color:var(--muted);max-width:240px;text-align:right}
 #of-save:disabled{background:rgba(0,0,0,.08);color:var(--muted)}
+.of-check{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.of-check-item{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text);background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:99px;padding:4px 10px}
+.of-tick{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--light);display:inline-flex;align-items:center;justify-content:center;font-size:9px;line-height:1;color:transparent}
+.of-check-item.ok .of-tick{background:var(--green);border-color:var(--green);color:#fff}
 .of-win{background:var(--card);border-radius:18px;padding:14px 14px 12px;margin-bottom:12px;border:1px solid var(--sep)}
 .of-win-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 .of-win-t{font-size:13px;font-weight:700}
@@ -421,14 +424,16 @@ body.format-mode .hdr{max-width:1080px;width:100%;margin-left:auto;margin-right:
 .of-drop{border:1.5px dashed rgba(0,0,0,.14);border-radius:14px;padding:36px 16px;text-align:center;color:var(--muted);cursor:pointer;background:var(--bg)}
 .of-drop.over{border-color:var(--blue);color:var(--text)}
 .of-drop strong{color:var(--text);font-weight:600}
-.of-sheet{overflow:auto;max-height:280px;border:1px solid var(--sep);border-radius:12px}
+.of-sheet{position:relative;overflow:auto;max-height:260px;border:1px solid var(--sep);border-radius:12px}
 .of-sheet table{border-collapse:collapse;font-size:12px;min-width:100%}
 .of-sheet th,.of-sheet td{border:1px solid rgba(0,0,0,.1);padding:0;height:28px;min-width:28px;text-align:center;font-weight:500;background:#fff}
 .of-sheet th{background:var(--bg);color:var(--muted);font-size:11px;font-weight:700;cursor:pointer;padding:0 8px}
 .of-sheet td{cursor:grab;max-width:140px;padding:0 8px}
 .of-sheet td.of-sel,.of-sheet th.of-sel{background:#E8F2FF;color:var(--text)}
 .of-rn{color:var(--muted);cursor:pointer;min-width:28px}
-.of-out{position:relative;overflow:auto;max-height:340px;border:1px solid var(--sep);border-radius:12px}
+.of-out{position:relative;overflow:auto;max-height:260px;border:1px solid var(--sep);border-radius:12px}
+.of-fill{position:absolute;width:10px;height:10px;margin:0;background:var(--blue);border:1px solid #fff;border-radius:2px;cursor:crosshair;z-index:4;box-shadow:0 0 0 1px var(--blue)}
+.of-extend{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;color:var(--text);background:var(--bg);border-radius:99px;padding:1px 6px}
 .of-out table{border-collapse:collapse;font-size:12px}
 .of-out th,.of-out td{border:1px solid rgba(0,0,0,.1);height:30px;min-width:96px;text-align:left;padding:0 8px;background:#fff;vertical-align:middle;white-space:nowrap}
 .of-out th{background:var(--bg);color:var(--muted);text-align:center;font-size:11px;min-width:36px}
@@ -508,33 +513,24 @@ body.format-mode .hdr{max-width:1080px;width:100%;margin-left:auto;margin-right:
     <div class="of-bar-actions">
       <button class="btn btn-sm" id="of-undo" data-action="format-undo" disabled style="background:rgba(0,0,0,.06);color:var(--text)">Undo</button>
       <button class="btn btn-sm" id="of-redo" data-action="format-redo" disabled style="background:rgba(0,0,0,.06);color:var(--text)">Redo</button>
-      <span class="of-reason" id="of-save-reason"></span>
       <button class="btn btn-sm btn-blue" id="of-save" data-action="format-open-save" disabled>Save</button>
     </div>
   </div>
+  <div id="of-checklist" class="of-check"></div>
 
   <section class="of-win" id="of-model-win">
     <div class="of-win-h">
       <span class="of-win-t">1 · Model file</span>
-      <div class="of-pills">
-        <button class="of-pillbtn" id="of-end-fixed" data-action="format-end-fixed" type="button">Fixed cell</button>
-        <button class="of-pillbtn on" id="of-end-last" data-action="format-end-last" type="button">Last row of data</button>
-      </div>
     </div>
     <div class="of-drop" id="of-drop">Drop a CSV, XLS, or XLSX file. <strong>Browse</strong></div>
     <input type="file" id="of-file" accept=".csv,.xls,.xlsx" hidden>
     <div class="of-sheet" id="of-model" hidden></div>
-    <div class="of-muted" id="of-hint" hidden>Select a column, a row, or a cell, then drag it onto the output.</div>
-    <label class="of-fixed">Fixed rows
-      <input id="of-fixed-count" type="number" min="0" max="30" value="0" disabled>
-      <span>copied from the top of the model</span>
-    </label>
+    <div class="of-muted" id="of-hint" hidden>Drag across cells to select a range. Pull the corner handle to extend it to the last row, then drag the range onto the output.</div>
   </section>
 
   <section class="of-win">
     <div class="of-win-h">
       <span class="of-win-t">2 · Output file</span>
-      <span class="of-muted" id="of-fixed-label"></span>
     </div>
     <div class="of-out" id="of-output"></div>
   </section>
@@ -5895,7 +5891,6 @@ function importOutputFormat(json) {
 const FB = {
   profile: null,
   model: null,
-  endMode: 'last',
   sel: null,
   past: [],
   future: [],
@@ -5958,9 +5953,49 @@ function formatReadModel(arrayBuffer, fileName) {
 
 function formatView(model) {
   return {
-    rows: Math.min(model.rows.length, 8),
-    cols: Math.min(model.cols, 8),
+    rows: Math.min(model.rows.length, 80),
+    cols: Math.min(model.cols, 20),
   };
+}
+
+function formatLastDataRow(model, c1, c2) {
+  const rows = model && model.rows ? model.rows : [];
+  const view = formatView(model || { rows: [], cols: 0 });
+  let last = 0;
+  const left = Math.max(0, Math.min(c1, c2));
+  const right = Math.min(view.cols - 1, Math.max(c1, c2));
+  for (let r = 0; r < view.rows; r++) {
+    for (let c = left; c <= right; c++) {
+      const cell = rows[r] && rows[r][c] != null ? String(rows[r][c]).trim() : '';
+      if (cell) last = r;
+    }
+  }
+  return last;
+}
+
+function formatChecklist(profile) {
+  const draft = normalizeOutputProfile(profile || {});
+  draft.name = draft.name || 'Draft';
+  const checked = validateOutputProfile(draft);
+  const items = [];
+  const missing = draft.columns.filter(block => !block.type);
+  if (!draft.columns.length) {
+    items.push({ ok: false, text: 'Place a block' });
+  } else if (missing.length) {
+    missing.forEach(block => {
+      items.push({ ok: false, text: 'Choose a field type for block ' + block.col + block.startRow });
+    });
+  } else {
+    items.push({ ok: true, text: 'Field type chosen' });
+  }
+  items.push({
+    ok: draft.columns.some(block => block.type === 'metier-tarifnr'),
+    text: 'Tariff number is required',
+  });
+  if (checked.errors.some(error => error === 'These cells are already used.')) {
+    items.push({ ok: false, text: 'Some cells are in conflict' });
+  }
+  return { items: items, saveOk: checked.ok && items.every(item => item.ok) };
 }
 
 function formatSelectionBlocks(model, selection, snapCol, snapRow, endMode) {
@@ -5972,12 +6007,15 @@ function formatSelectionBlocks(model, selection, snapCol, snapRow, endMode) {
   const single = c1 === c2 && r1 === r2;
   const height = r2 - r1 + 1;
   const blocks = [];
+  const extend = !!(selection && selection.extend);
   for (let c = c1; c <= c2; c++) {
     const headerCell = rows[0] && rows[0][c] != null ? String(rows[0][c]).trim() : '';
     const header = headerCell || ('Column ' + ofIndexToLetter(c));
-    const end = (single || endMode === 'fixed')
-      ? { mode: 'fixed', row: snapRow + (single ? 1 : height) - 1 }
-      : { mode: 'last' };
+    const end = extend
+      ? { mode: 'last' }
+      : ((single || endMode === 'fixed')
+        ? { mode: 'fixed', row: snapRow + (single ? 1 : height) - 1 }
+        : { mode: 'last' });
     blocks.push({
       col: ofIndexToLetter(snapCol + (c - c1)),
       startRow: snapRow,
@@ -6060,7 +6098,6 @@ function formatRemember() {
 function openFormatBuilder() {
   FB.profile = blankOutputProfile('');
   FB.model = null;
-  FB.endMode = 'last';
   FB.sel = null;
   FB.past = [];
   FB.future = [];
@@ -6071,8 +6108,6 @@ function openFormatBuilder() {
   FB.enc = 'windows-1252';
   document.body.classList.add('format-mode');
   showPhase('format');
-  const fixed = document.getElementById('of-fixed-count');
-  if (fixed) { fixed.value = '0'; fixed.disabled = true; }
   renderFormat();
 }
 
@@ -6093,8 +6128,6 @@ function formatTakeFile(file) {
       FB.model = null;
       FB.sel = null;
       FB.blockId = null;
-      const fixed = document.getElementById('of-fixed-count');
-      if (fixed) { fixed.value = '0'; fixed.disabled = true; }
       renderFormat();
       document.getElementById('format-sheet-msg').textContent = result.message;
       document.getElementById('modal-format-sheet').classList.add('open');
@@ -6102,8 +6135,6 @@ function formatTakeFile(file) {
     }
     FB.model = result.model;
     FB.sel = null;
-    const fixed = document.getElementById('of-fixed-count');
-    if (fixed) fixed.disabled = false;
     renderFormat();
   };
   reader.readAsArrayBuffer(file);
@@ -6117,23 +6148,28 @@ function renderFormat() {
 }
 
 function formatPaintChrome() {
-  const hint = FB.profile ? formatSaveHint(FB.profile) : 'Tariff number is required to save';
-  const save = document.getElementById('of-save');
-  save.disabled = !!hint;
-  document.getElementById('of-save-reason').textContent = hint;
+  const list = formatChecklist(FB.profile || { columns: [] });
+  const host = document.getElementById('of-checklist');
+  host.innerHTML = '';
+  list.items.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'of-check-item' + (item.ok ? ' ok' : '');
+    const tick = document.createElement('span');
+    tick.className = 'of-tick';
+    tick.textContent = item.ok ? '✓' : '';
+    const text = document.createElement('span');
+    text.textContent = item.text;
+    row.appendChild(tick);
+    row.appendChild(text);
+    host.appendChild(row);
+  });
+  document.getElementById('of-save').disabled = !list.saveOk;
   document.getElementById('of-undo').disabled = !FB.past.length;
   document.getElementById('of-redo').disabled = !FB.future.length;
-  document.getElementById('of-end-fixed').classList.toggle('on', FB.endMode === 'fixed');
-  document.getElementById('of-end-last').classList.toggle('on', FB.endMode !== 'fixed');
+  const ready = list.saveOk;
   document.getElementById('of-step-1').className = 'of-step' + (FB.model ? ' done' : ' on');
-  document.getElementById('of-step-2').className = 'of-step' + (FB.model && hint ? ' on' : '');
-  document.getElementById('of-step-3').className = 'of-step' + (!hint && FB.profile ? ' on' : '');
-  const n = FB.profile && FB.profile.fixedRows ? FB.profile.fixedRows.length : 0;
-  document.getElementById('of-fixed-label').textContent = n === 1
-    ? 'Fixed row 1 copied from the model'
-    : (n ? ('Fixed rows 1-' + n + ' copied from the model') : '');
-  const count = document.getElementById('of-fixed-count');
-  if (count && document.activeElement !== count) count.value = String(n);
+  document.getElementById('of-step-2').className = 'of-step' + (FB.model && !ready ? ' on' : '');
+  document.getElementById('of-step-3').className = 'of-step' + (ready ? ' on' : '');
 }
 
 function formatPaintModel() {
@@ -6183,26 +6219,59 @@ function formatPaintModel() {
   formatPaintSel();
 }
 
+function formatSelBounds(sel) {
+  return {
+    c1: Math.min(sel.c1, sel.c2),
+    c2: Math.max(sel.c1, sel.c2),
+    r1: Math.min(sel.r1, sel.r2),
+    r2: Math.max(sel.r1, sel.r2),
+  };
+}
+
 function formatPaintSel() {
+  document.querySelectorAll('.of-fill, .of-extend-tag').forEach(el => el.remove());
   document.querySelectorAll('.of-m-cell, .of-m-col').forEach(el => el.classList.remove('of-sel'));
-  if (!FB.sel) return;
-  const c1 = Math.min(FB.sel.c1, FB.sel.c2);
-  const c2 = Math.max(FB.sel.c1, FB.sel.c2);
-  const r1 = Math.min(FB.sel.r1, FB.sel.r2);
-  const r2 = Math.max(FB.sel.r1, FB.sel.r2);
+  if (!FB.sel || !FB.model) return;
+  const box = formatSelBounds(FB.sel);
   document.querySelectorAll('.of-m-cell').forEach(el => {
     const c = Number(el.dataset.c);
     const r = Number(el.dataset.r);
-    if (c >= c1 && c <= c2 && r >= r1 && r <= r2) el.classList.add('of-sel');
+    if (c >= box.c1 && c <= box.c2 && r >= box.r1 && r <= box.r2) el.classList.add('of-sel');
   });
+  const host = document.getElementById('of-model');
+  const selected = [...host.querySelectorAll('.of-m-cell.of-sel')];
+  if (!selected.length) return;
+  const base = host.getBoundingClientRect();
+  let right = 0;
+  let bottom = 0;
+  selected.forEach(el => {
+    const rect = el.getBoundingClientRect();
+    right = Math.max(right, rect.right);
+    bottom = Math.max(bottom, rect.bottom);
+  });
+  const handle = document.createElement('div');
+  handle.className = 'of-fill';
+  handle.style.left = (right - base.left + host.scrollLeft - 5) + 'px';
+  handle.style.top = (bottom - base.top + host.scrollTop - 5) + 'px';
+  host.appendChild(handle);
+  if (FB.sel.extend) {
+    const tag = document.createElement('div');
+    tag.className = 'of-extend of-extend-tag';
+    tag.textContent = 'Extends to last row';
+    tag.style.position = 'absolute';
+    tag.style.left = (right - base.left + host.scrollLeft + 8) + 'px';
+    tag.style.top = (bottom - base.top + host.scrollTop - 16) + 'px';
+    host.appendChild(tag);
+  }
 }
 
 function formatPaintOutput() {
   const host = document.getElementById('of-output');
   host.innerHTML = '';
   const profile = FB.profile || { fixedRows: [], columns: [] };
-  let cols = 8;
-  let gridRows = 12;
+  const view = FB.model ? formatView(FB.model) : { rows: 12, cols: 8 };
+  let cols = Math.max(8, view.cols);
+  let gridRows = Math.max(12, view.rows);
   (profile.fixedRows || []).forEach(r => { cols = Math.max(cols, r.length); });
   (profile.columns || []).forEach(block => {
     cols = Math.max(cols, ofLetterToIndex(block.col) + 1);
@@ -6244,6 +6313,12 @@ function formatPaintOutput() {
         addr.textContent = block.col + r;
         td.appendChild(name);
         td.appendChild(addr);
+        if (block.end && block.end.mode === 'last') {
+          const tag = document.createElement('span');
+          tag.className = 'of-extend';
+          tag.textContent = 'Extends to last row';
+          td.appendChild(tag);
+        }
       } else if (block) {
         td.classList.add('of-data');
         td.textContent = block.source && block.source.kind === 'fixed' ? String(block.source.value == null ? '' : block.source.value) : 'data';
@@ -6419,21 +6494,43 @@ function formatRedo() {
   renderFormat();
 }
 
-function formatSetFixedCount(value) {
-  if (!FB.model) return;
-  const n = Math.max(0, Math.min(30, parseInt(value, 10) || 0));
-  const rows = [];
-  for (let r = 0; r < n && r < FB.model.rows.length; r++) rows.push(FB.model.rows[r].slice(0, FB.model.cols));
-  const next = normalizeOutputProfile(Object.assign({}, FB.profile, { fixedRows: rows }));
-  for (let i = 0; i < next.columns.length; i++) {
-    if (ofParkingError(next.fixedRows, [], next.columns[i])) {
-      document.getElementById('of-fixed-count').value = String(FB.profile.fixedRows.length);
-      return;
-    }
+function formatHit(clientX, clientY) {
+  const el = document.elementFromPoint(clientX, clientY);
+  if (!el) return null;
+  if (el.closest('.of-fill')) return { kind: 'fill' };
+  const col = el.closest('.of-m-col');
+  if (col) return { kind: 'col', c: Number(col.dataset.c), r: 0 };
+  const row = el.closest('.of-m-row');
+  if (row) return { kind: 'row', c: 0, r: Number(row.dataset.r) };
+  const cell = el.closest('.of-m-cell');
+  if (cell) return { kind: 'cell', c: Number(cell.dataset.c), r: Number(cell.dataset.r) };
+  const out = el.closest('[data-of-cell]');
+  if (out) return { kind: 'out', c: Number(out.dataset.c), r: Number(out.dataset.r) };
+  return null;
+}
+
+function formatInsideSel(c, r) {
+  if (!FB.sel) return false;
+  const box = formatSelBounds(FB.sel);
+  return c >= box.c1 && c <= box.c2 && r >= box.r1 && r <= box.r2;
+}
+
+function formatApplyHit(hit) {
+  const view = formatView(FB.model);
+  if (FB.drag.kind === 'col' || hit.kind === 'col') {
+    FB.sel.c2 = hit.c;
+    FB.sel.r1 = 0;
+    FB.sel.r2 = view.rows - 1;
+    return;
   }
-  formatRemember();
-  FB.profile = next;
-  renderFormat();
+  if (FB.drag.kind === 'row' || hit.kind === 'row') {
+    FB.sel.r2 = hit.r;
+    FB.sel.c1 = 0;
+    FB.sel.c2 = view.cols - 1;
+    return;
+  }
+  FB.sel.c2 = hit.c;
+  FB.sel.r2 = hit.r;
 }
 
 function formatDraftProfile() {
@@ -6496,52 +6593,62 @@ function formatDownloadTest() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 
+function formatEndMode() {
+  return FB.sel && FB.sel.extend ? 'last' : 'fixed';
+}
+
 function formatOnDown(e) {
   if (!formatOpen() || e.button !== 0 || !FB.model) return;
-  const col = e.target.closest('.of-m-col');
-  const row = e.target.closest('.of-m-row');
-  const cell = e.target.closest('.of-m-cell');
-  if (!col && !row && !cell) return;
+  const hit = formatHit(e.clientX, e.clientY);
+  if (!hit || hit.kind === 'out') return;
   const view = formatView(FB.model);
-  if (col) FB.sel = { c1: Number(col.dataset.c), c2: Number(col.dataset.c), r1: 0, r2: view.rows - 1 };
-  else if (row) FB.sel = { c1: 0, c2: view.cols - 1, r1: Number(row.dataset.r), r2: Number(row.dataset.r) };
-  else FB.sel = { c1: Number(cell.dataset.c), c2: Number(cell.dataset.c), r1: Number(cell.dataset.r), r2: Number(cell.dataset.r) };
-  FB.drag = { x: e.clientX, y: e.clientY, moved: false, pointer: e.pointerId, snap: null };
+  if (hit.kind === 'fill') {
+    FB.drag = { mode: 'fill', pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false, snap: null };
+    e.preventDefault();
+    return;
+  }
+  if (e.shiftKey && FB.sel && hit.kind !== 'fill') {
+    FB.drag = { mode: 'shift', pointer: e.pointerId, kind: hit.kind, anchorC: FB.sel.c1, anchorR: FB.sel.r1, x: e.clientX, y: e.clientY, moved: false, snap: null };
+    formatApplyHit(hit);
+    formatPaintSel();
+    e.preventDefault();
+    return;
+  }
+  const inside = hit.kind === 'cell' && formatInsideSel(hit.c, hit.r);
+  if (hit.kind === 'col') {
+    FB.sel = { c1: hit.c, c2: hit.c, r1: 0, r2: view.rows - 1, extend: false };
+  } else if (hit.kind === 'row') {
+    FB.sel = { c1: 0, c2: view.cols - 1, r1: hit.r, r2: hit.r, extend: false };
+  } else if (!inside) {
+    FB.sel = { c1: hit.c, c2: hit.c, r1: hit.r, r2: hit.r, extend: false };
+  }
+  FB.drag = {
+    mode: 'pending', pointer: e.pointerId, kind: hit.kind,
+    anchorC: hit.kind === 'row' ? 0 : hit.c,
+    anchorR: hit.kind === 'col' ? 0 : hit.r,
+    inside: inside || hit.kind === 'col' || hit.kind === 'row',
+    x: e.clientX, y: e.clientY, moved: false, snap: null,
+  };
   formatPaintSel();
   e.preventDefault();
 }
 
-function formatOnMove(e) {
-  if (!FB.drag || e.pointerId !== FB.drag.pointer) return;
-  if (!FB.drag.moved && Math.hypot(e.clientX - FB.drag.x, e.clientY - FB.drag.y) < 6) return;
-  if (!FB.drag.moved) {
-    FB.blockId = null;
-    document.getElementById('of-type-pop').hidden = true;
-  }
-  FB.drag.moved = true;
+function formatShowGhost(hit) {
   const ghost = document.getElementById('of-ghost');
   const note = document.getElementById('of-park-note');
-  const hit = document.elementFromPoint(e.clientX, e.clientY);
-  const cell = hit && hit.closest('[data-of-cell]');
-  if (!cell || !FB.sel) {
-    ghost.hidden = true;
-    note.hidden = true;
-    FB.drag.snap = null;
-    return;
-  }
-  const snapC = Number(cell.dataset.c);
-  const snapR = Number(cell.dataset.r);
-  const blocks = formatSelectionBlocks(FB.model, FB.sel, snapC, snapR, FB.endMode);
+  const blocks = formatSelectionBlocks(FB.model, FB.sel, hit.c, hit.r, formatEndMode());
   const preview = formatPreviewDrop(FB.profile, blocks);
-  FB.drag.snap = { c: snapC, r: snapR, ok: preview.ok };
+  FB.drag.snap = { c: hit.c, r: hit.r, ok: preview.ok };
+  const cell = document.querySelector('#of-output [data-of-cell][data-c="' + hit.c + '"][data-r="' + hit.r + '"]');
+  if (!cell) { ghost.hidden = true; note.hidden = true; return; }
   const rect = cell.getBoundingClientRect();
-  const single = FB.sel.c1 === FB.sel.c2 && FB.sel.r1 === FB.sel.r2;
-  const spanC = Math.abs(FB.sel.c2 - FB.sel.c1) + 1;
-  const spanR = Math.abs(FB.sel.r2 - FB.sel.r1) + 1;
+  const box = formatSelBounds(FB.sel);
+  const spanC = box.c2 - box.c1 + 1;
+  const spanR = box.r2 - box.r1 + 1;
   const board = document.getElementById('of-output').getBoundingClientRect();
-  const height = (!single && FB.endMode !== 'fixed')
+  const height = FB.sel.extend
     ? Math.max(rect.height * 4, board.bottom - rect.top - 6)
-    : rect.height * (single ? 1 : spanR);
+    : rect.height * spanR;
   ghost.style.left = rect.left + 'px';
   ghost.style.top = rect.top + 'px';
   ghost.style.width = (rect.width * spanC) + 'px';
@@ -6551,6 +6658,56 @@ function formatOnMove(e) {
   note.hidden = preview.ok;
 }
 
+function formatOnMove(e) {
+  if (!FB.drag || e.pointerId !== FB.drag.pointer) return;
+  const dist = Math.hypot(e.clientX - FB.drag.x, e.clientY - FB.drag.y);
+  if (!FB.drag.moved && dist < 6) return;
+  if (!FB.drag.moved) {
+    FB.blockId = null;
+    document.getElementById('of-type-pop').hidden = true;
+  }
+  FB.drag.moved = true;
+  const hit = formatHit(e.clientX, e.clientY);
+  if (FB.drag.mode === 'fill') {
+    if (FB.sel) {
+      const box = formatSelBounds(FB.sel);
+      FB.sel.extend = true;
+      FB.sel.r2 = Math.max(box.r2, formatLastDataRow(FB.model, box.c1, box.c2));
+      formatPaintSel();
+    }
+    return;
+  }
+  if (FB.drag.mode === 'shift') return;
+  if (FB.drag.mode === 'pending' || FB.drag.mode === 'select') {
+    const overModel = hit && (hit.kind === 'cell' || hit.kind === 'col' || hit.kind === 'row');
+    const overOut = hit && hit.kind === 'out';
+    if (overModel && FB.drag.kind === 'col' && hit.kind !== 'col') return;
+    if (overModel && FB.drag.kind === 'row' && hit.kind !== 'row') return;
+    if (overModel && !(FB.drag.inside && FB.drag.mode === 'pending' && formatInsideSel(hit.c, hit.r) && hit.kind === 'cell')) {
+      FB.drag.mode = 'select';
+      if (!FB.sel || FB.drag.kind === 'cell') {
+        FB.sel = { c1: FB.drag.anchorC, c2: FB.drag.anchorC, r1: FB.drag.anchorR, r2: FB.drag.anchorR, extend: false };
+      }
+      formatApplyHit(hit);
+      formatPaintSel();
+      document.getElementById('of-ghost').hidden = true;
+      document.getElementById('of-park-note').hidden = true;
+      return;
+    }
+    if (overOut) FB.drag.mode = 'drag';
+    else return;
+  }
+  if (FB.drag.mode === 'drag') {
+    if (!hit || hit.kind !== 'out') {
+      document.getElementById('of-ghost').hidden = true;
+      document.getElementById('of-park-note').hidden = true;
+      FB.drag.snap = null;
+      return;
+    }
+    formatShowGhost(hit);
+  }
+}
+
 function formatOnUp(e) {
   if (!FB.drag || e.pointerId !== FB.drag.pointer) return;
   const drag = FB.drag;
@@ -6558,8 +6715,8 @@ function formatOnUp(e) {
   FB.justDragged = drag.moved;
   document.getElementById('of-ghost').hidden = true;
   document.getElementById('of-park-note').hidden = true;
-  if (drag.moved && drag.snap && drag.snap.ok && FB.sel) {
-    const blocks = formatSelectionBlocks(FB.model, FB.sel, drag.snap.c, drag.snap.r, FB.endMode);
+  if (drag.mode === 'drag' && drag.moved && drag.snap && drag.snap.ok && FB.sel) {
+    const blocks = formatSelectionBlocks(FB.model, FB.sel, drag.snap.c, drag.snap.r, formatEndMode());
     const preview = formatPreviewDrop(FB.profile, blocks);
     if (preview.ok) {
       formatRemember();
@@ -6569,6 +6726,7 @@ function formatOnUp(e) {
       return;
     }
   }
+  formatPaintSel();
 }
 
 document.addEventListener('pointerdown', formatOnDown);
@@ -6614,7 +6772,22 @@ ofModelWin.addEventListener('drop', e => {
   ofDrop.classList.remove('over');
   formatTakeFile(e.dataTransfer.files[0]);
 });
-document.getElementById('of-fixed-count').addEventListener('change', e => formatSetFixedCount(e.target.value));
+(function formatBindScroll() {
+  const model = document.getElementById('of-model');
+  const output = document.getElementById('of-output');
+  let lock = false;
+  const link = (from, to) => {
+    from.addEventListener('scroll', () => {
+      if (lock) return;
+      lock = true;
+      to.scrollTop = from.scrollTop;
+      to.scrollLeft = from.scrollLeft;
+      lock = false;
+    });
+  };
+  link(model, output);
+  link(output, model);
+})();
 
 
 // ── data-action dispatcher ────────────────────────────────────────────────────
@@ -6651,8 +6824,6 @@ document.getElementById('of-fixed-count').addEventListener('change', e => format
     'format-back':           () => closeFormatBuilder(),
     'format-undo':           () => formatUndo(),
     'format-redo':           () => formatRedo(),
-    'format-end-fixed':      () => { FB.endMode = 'fixed'; formatPaintChrome(); },
-    'format-end-last':       () => { FB.endMode = 'last'; formatPaintChrome(); },
     'format-open-save':      () => formatOpenSave(),
     'close-format-save':     () => document.getElementById('modal-format-save').classList.remove('open'),
     'close-format-sheet':    () => document.getElementById('modal-format-sheet').classList.remove('open'),

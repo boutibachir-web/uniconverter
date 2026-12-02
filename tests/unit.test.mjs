@@ -622,7 +622,8 @@ test('the builder screen opens from the country list and keeps that list', () =>
   w.openFormatBuilder();
   assert.equal(w.document.getElementById('ph-format').classList.contains('active'), true);
   assert.equal(w.document.getElementById('of-save').disabled, true);
-  assert.equal(w.document.getElementById('of-save-reason').textContent, 'Tariff number is required to save');
+  assert.equal(w.document.getElementById('of-checklist').textContent.includes('Tariff number is required'), true);
+  assert.equal(w.document.getElementById('of-checklist').textContent.includes('Place a block'), true);
   w.closeFormatBuilder();
   assert.equal(w.document.getElementById('ph-country').classList.contains('active'), true);
 });
@@ -680,4 +681,21 @@ test('the builder drops a block, refuses a busy cell, and writes a test file', (
   assert.equal(withAsk.text.includes('8471300000'), true);
   assert.equal(withAsk.text.includes('Sample'), true);
   assert.equal(w.formatSuggestName('invoice_acme.xlsx'), 'INVOICE_ACME');
+
+  const stretched = w.formatSelectionBlocks(model, { c1: 0, c2: 1, r1: 0, r2: 1, extend: true }, 0, 1, 'fixed');
+  assert.equal(stretched[0].end.mode, 'last');
+  assert.equal(stretched[1].end.mode, 'last');
+  assert.equal(stretched[1].col, 'B');
+  const fixedRange = w.formatSelectionBlocks(model, { c1: 0, c2: 1, r1: 0, r2: 1 }, 0, 2, 'fixed');
+  assert.equal(fixedRange[0].end.mode, 'fixed');
+  assert.equal(fixedRange[0].end.row, 3);
+  const bare = w.formatChecklist(w.blankOutputProfile(''));
+  assert.equal(bare.saveOk, false);
+  assert.equal(bare.items.some(item => item.text === 'Tariff number is required' && item.ok === false), true);
+  const untyped = w.formatChecklist(dropped.profile);
+  assert.equal(untyped.saveOk, false);
+  assert.equal(untyped.items.some(item => item.text === 'Choose a field type for block A1' && item.ok === false), true);
+  const ready = w.formatChecklist(typed.profile);
+  assert.equal(ready.saveOk, true);
+  assert.equal(ready.items.every(item => item.ok), true);
 });

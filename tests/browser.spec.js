@@ -205,7 +205,7 @@ test('build an output profile on the new screen', async ({ page }) => {
   await page.locator('#create-output-profile').click();
   await expect(page.locator('#ph-format')).toHaveClass(/active/);
   await expect(page.locator('#of-save')).toBeDisabled();
-  await expect(page.locator('#of-save-reason')).toHaveText('Tariff number is required to save');
+  await expect(page.locator('#of-checklist')).toContainText('Tariff number is required');
   await page.screenshot({ path: path.join(shots, '08-format-empty.png') });
 
   await page.setInputFiles('#of-file', path.join(root, 'tests/fixtures/model.csv'));
@@ -213,12 +213,8 @@ test('build an output profile on the new screen', async ({ page }) => {
   await expect(page.locator('#of-drop')).toBeHidden();
   await page.screenshot({ path: path.join(shots, '09-format-model.png') });
 
-  await page.locator('#of-fixed-count').fill('1');
-  await page.locator('#of-fixed-count').blur();
-  await expect(page.locator('#of-fixed-label')).toHaveText('Fixed row 1 copied from the model');
-
   const column = page.locator('th.of-m-col', { hasText: /^C$/ });
-  const target = page.locator('#of-output [data-of-cell][data-c="0"][data-r="2"]');
+  const target = page.locator('#of-output [data-of-cell][data-c="0"][data-r="1"]');
   const from = await column.boundingBox();
   const to = await target.boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -227,10 +223,14 @@ test('build an output profile on the new screen', async ({ page }) => {
   await page.mouse.up();
   await expect(page.locator('#of-output .of-htext')).toHaveText('HS Code');
   await expect(page.locator('#of-output .of-data').first()).toHaveText('data');
+  await expect(page.locator('#of-save')).toBeDisabled();
+  await expect(page.locator('#of-checklist')).toContainText('Choose a field type for block A1');
+  await expect(page.locator('#of-checklist')).toContainText('Tariff number is required');
+  await expect(page.locator('#of-checklist .ok')).toHaveCount(0);
   await page.screenshot({ path: path.join(shots, '10-format-placed.png'), fullPage: true });
 
   const origin = page.locator('th.of-m-col', { hasText: /^D$/ });
-  const occupied = page.locator('#of-output [data-of-cell][data-c="0"][data-r="2"]');
+  const occupied = page.locator('#of-output [data-of-cell][data-c="0"][data-r="1"]');
   const originBox = await origin.boundingBox();
   const occupiedBox = await occupied.boundingBox();
   await page.mouse.move(originBox.x + originBox.width / 2, originBox.y + originBox.height / 2);
@@ -260,6 +260,7 @@ test('build an output profile on the new screen', async ({ page }) => {
   await page.locator('#of-type-pop .of-type', { hasText: 'Tariff number' }).click();
   await expect(page.locator('#of-zeros')).toBeChecked();
   await page.locator('#of-type-pop').screenshot({ path: path.join(shots, '12b-format-tariff-option.png') });
+  await expect(page.locator('#of-checklist .ok')).toHaveCount(2);
   await expect(page.locator('#of-save')).toBeEnabled();
 
   await page.locator('#of-save').click();
@@ -290,6 +291,79 @@ test('build an output profile on the new screen', async ({ page }) => {
   expect(stored[0].columns.some(c => c.type === 'metier-tarifnr')).toBe(true);
   const mappings = await page.evaluate(() => localStorage.getItem('ld_profiles_v1'));
   expect(mappings).toBeNull();
+});
+
+test('the mouse can select a range, stretch it, and both windows scroll together', async ({ page }) => {
+  await openClean(page);
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#of-file', path.join(root, 'tests/fixtures/model.csv'));
+  await page.locator('.of-m-cell[data-c="0"][data-r="1"]').waitFor();
+
+  const start = page.locator('.of-m-cell[data-c="0"][data-r="1"]');
+  const end = page.locator('.of-m-cell[data-c="1"][data-r="2"]');
+  const startBox = await start.boundingBox();
+  const endBox = await end.boundingBox();
+  await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2, { steps: 15 });
+  await page.mouse.up();
+  await expect(page.locator('.of-m-cell.of-sel')).toHaveCount(4);
+  await page.screenshot({ path: path.join(shots, '15-range-after.png') });
+
+  await page.locator('.of-m-cell[data-c="2"][data-r="2"]').click({ modifiers: ['Shift'] });
+  await expect(page.locator('.of-m-cell.of-sel')).toHaveCount(6);
+
+  const headC = await page.locator('th.of-m-col', { hasText: /^C$/ }).boundingBox();
+  const headD = await page.locator('th.of-m-col', { hasText: /^D$/ }).boundingBox();
+  await page.mouse.move(headC.x + headC.width / 2, headC.y + headC.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(headD.x + headD.width / 2, headD.y + headD.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator('.of-m-cell.of-sel')).toHaveCount(6);
+
+  await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2, { steps: 12 });
+  await page.mouse.up();
+  const drop = await page.locator('#of-output [data-of-cell][data-c="0"][data-r="1"]').boundingBox();
+  await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(drop.x + drop.width / 2, drop.y + drop.height / 2, { steps: 18 });
+  await page.mouse.up();
+  await expect(page.locator('#of-output .of-htext')).toHaveCount(2);
+  await expect(page.locator('#of-output')).toContainText('Article');
+  await expect(page.locator('#of-output')).toContainText('Description');
+  await page.screenshot({ path: path.join(shots, '16-range-dropped.png'), fullPage: true });
+
+  await page.locator('.of-m-cell[data-c="2"][data-r="1"]').click();
+  const handle = await page.locator('.of-fill').boundingBox();
+  await page.mouse.move(handle.x + 4, handle.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 4, handle.y + 48, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator('.of-extend-tag')).toHaveText('Extends to last row');
+  const stretched = await page.locator('.of-m-cell[data-c="2"][data-r="1"]').boundingBox();
+  const target = await page.locator('#of-output [data-of-cell][data-c="3"][data-r="1"]').boundingBox();
+  await page.mouse.move(stretched.x + stretched.width / 2, stretched.y + stretched.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 16 });
+  await page.mouse.up();
+  await expect(page.locator('#of-output .of-extend')).toContainText('Extends to last row');
+
+  const widePath = path.join(root, 'test-results', 'wide-model.csv');
+  fs.mkdirSync(path.dirname(widePath), { recursive: true });
+  const headers = Array.from({ length: 16 }, (_, i) => 'Col' + (i + 1));
+  const body = Array.from({ length: 24 }, (_, r) => headers.map((_, c) => 'r' + r + 'c' + c).join(','));
+  fs.writeFileSync(widePath, headers.join(',') + '\n' + body.join('\n'));
+  await page.setInputFiles('#of-file', widePath);
+  await expect(page.locator('.of-m-cell')).toHaveCount(16 * 25);
+  await page.addStyleTag({ content: '.of-sheet td,.of-sheet th{min-width:120px}' });
+  await page.locator('#of-model').evaluate(el => { el.scrollTop = 100; el.scrollLeft = 60; });
+  await expect.poll(() => page.locator('#of-output').evaluate(el => el.scrollTop)).toBe(100);
+  await expect.poll(() => page.locator('#of-output').evaluate(el => el.scrollLeft)).toBe(60);
+  await page.locator('#of-output').evaluate(el => { el.scrollTop = 40; el.scrollLeft = 20; });
+  await expect.poll(() => page.locator('#of-model').evaluate(el => el.scrollTop)).toBe(40);
+  await expect.poll(() => page.locator('#of-model').evaluate(el => el.scrollLeft)).toBe(20);
 });
 
 test('a model with several sheets is refused before it is shown', async ({ page }) => {
