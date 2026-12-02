@@ -127,4 +127,12 @@ test('pr text check fails without a link, a test list, or a screenshot', () => {
   assert.equal(checkPrText(goodPr.replace('## Tests', '## Notes')).ok, false);
   assert.equal(checkPrText(goodPr.replace('- browser\n', '')).ok, false);
   assert.equal(checkPrText(goodPr.replace('![grid](grid.png)', '')).ok, false);
+  const rewritten = goodPr.replace(
+    '![grid](grid.png)',
+    '[grid](https://cursor.com/agents/x/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2Fgrid.png)',
+  );
+  const footer = '\n<!-- CURSOR_AGENT_PR_BODY_END -->\n<img src="https://cursor.com/assets/images/open-in-web-dark.png">';
+  assert.equal(checkPrText(rewritten).ok, true);
+  assert.equal(checkPrText(rewritten + footer).ok, true);
+  assert.equal(checkPrText(goodPr.replace('![grid](grid.png)', '') + footer).ok, false);
 });

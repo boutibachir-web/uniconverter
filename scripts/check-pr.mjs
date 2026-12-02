@@ -6,11 +6,24 @@
 // Required:
 // - a raw.githack link that ends in index.html
 // - a heading line "## Tests" followed by at least two "- " items
-// - one markdown image: ![label](path)
+// - a screenshot: ![label](path), an <img> tag, or a link to a .png/.jpg/.webp/.gif
+//   (GitHub sometimes rewrites an image into an ordinary link)
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+function authorText(text) {
+  const end = text.search(/<!--\s*CURSOR_AGENT_PR_BODY_END\s*-->/);
+  return end >= 0 ? text.slice(0, end) : text;
+}
+
+export function hasScreenshot(text) {
+  const body = authorText(text);
+  if (/!\[[^\]]*\]\([^)]+\)/.test(body)) return true;
+  if (/<img\b/i.test(body)) return true;
+  return /https?:\/\/(?!cursor\.com\/assets\/)\S+\.(?:png|jpe?g|webp|gif)\b/i.test(body);
+}
 
 export function checkPrText(body) {
   const errors = [];
@@ -31,9 +44,7 @@ export function checkPrText(body) {
     }
     if (bullets.length < 2) errors.push('The "## Tests" section needs at least two items.');
   }
-  if (!/!\[[^\]]*\]\([^)]+\)/.test(text)) {
-    errors.push('The PR text needs at least one screenshot.');
-  }
+  if (!hasScreenshot(text)) errors.push('The PR text needs at least one screenshot.');
   return { ok: errors.length === 0, errors };
 }
 

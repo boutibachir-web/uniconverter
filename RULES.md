@@ -28,7 +28,7 @@ Avant de coder, écrire les critères de réussite. À la fin, les cocher.
 
 `npm run check` s'arrête au premier problème : tests unitaires, anglais de l'interface, fichiers CH et DE, navigateur, règles du dépôt, texte de la PR.
 
-Le texte de la PR doit avoir le lien raw.githack vers `index.html`, un titre `## Tests` avec au moins deux puces, et une capture au format `![texte](fichier)`.
+Le texte de la PR doit avoir le lien raw.githack vers `index.html`, un titre `## Tests` avec au moins deux puces, et une capture (`![texte](fichier)`, une balise image, ou un lien vers un fichier `.png`).
 
 Lire seulement les fichiers utiles. Les contrôles passent par les scripts.
 
