@@ -5,6 +5,7 @@
   "description": "Verification for the single-file Uniconverter tool. The app itself is index.html.",
   "scripts": {
     "test": "node --test tests/unit.test.mjs && node scripts/check-english.mjs && playwright test",
+    "check": "node scripts/check.mjs",
     "test:unit": "node --test tests/unit.test.mjs",
     "test:browser": "playwright test",
     "check:english": "node scripts/check-english.mjs"
