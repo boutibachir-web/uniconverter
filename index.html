@@ -421,6 +421,7 @@ body.format-mode .hdr{max-width:1080px;width:100%;margin-left:auto;margin-right:
 .of-pills{display:flex;gap:6px}
 .of-pillbtn{border:1px solid var(--sep);background:#fff;color:var(--muted);border-radius:99px;padding:5px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .of-pillbtn.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.of-pillbtn:disabled{opacity:.4;cursor:default}
 .of-drop{border:1.5px dashed rgba(0,0,0,.14);border-radius:14px;padding:36px 16px;text-align:center;color:var(--muted);cursor:pointer;background:var(--bg)}
 .of-drop.over{border-color:var(--blue);color:var(--text)}
 .of-drop strong{color:var(--text);font-weight:600}
@@ -448,7 +449,8 @@ body.format-mode .hdr{max-width:1080px;width:100%;margin-left:auto;margin-right:
 #of-ghost{position:fixed;z-index:80;border:1.5px solid var(--blue);background:rgba(0,122,255,.12);border-radius:8px;pointer-events:none;box-shadow:0 10px 24px rgba(0,0,0,.12);display:flex;align-items:flex-start;justify-content:center;padding:6px}
 #of-ghost.bad{border:1.5px dashed var(--red);background:rgba(255,59,48,.08)}
 #of-park-note{background:#fff;color:var(--text);border:1px solid var(--sep);border-radius:8px;padding:4px 8px;font-size:12px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.08)}
-.of-pop{position:fixed;z-index:90;width:280px;overflow:auto;background:#fff;border-radius:14px;border:1px solid var(--sep);box-shadow:0 12px 32px rgba(0,0,0,.12);padding:8px}
+.of-pop{position:fixed;z-index:90;width:280px;overflow:auto;background:#fff;border-radius:14px;border:1px solid var(--sep);box-shadow:0 12px 32px rgba(0,0,0,.12);padding:8px;right:16px;top:72px}
+body.format-mode.of-pop-open{padding-right:312px}
 .of-type{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:none;background:transparent;font:inherit;font-size:13px;line-height:1.25;padding:4px 8px;border-radius:8px;cursor:pointer;color:var(--text)}
 .of-type:hover:not(:disabled){background:var(--bg)}
 .of-type:disabled{color:var(--light);cursor:default}
@@ -460,7 +462,7 @@ body.format-mode .hdr{max-width:1080px;width:100%;margin-left:auto;margin-right:
 .of-link{background:none;border:none;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:8px 0}
 .of-link:hover{color:var(--text)}
 .of-fixed{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--muted);font-size:12px}
-.of-fixed input{width:56px;padding:6px 8px;border-radius:8px;border:1px solid var(--sep);font:inherit;font-size:13px}
+.of-fixed input[type="checkbox"]{width:16px;height:16px;margin:0;flex:none}
 </style>
 </head>
 <body>
@@ -528,7 +530,7 @@ body.format-mode .hdr{max-width:1080px;width:100%;margin-left:auto;margin-right:
     <div class="of-drop" id="of-drop">Drop a CSV, XLS, or XLSX file. <strong>Browse</strong></div>
     <input type="file" id="of-file" accept=".csv,.xls,.xlsx" hidden>
     <div class="of-sheet" id="of-model" hidden></div>
-    <div class="of-muted" id="of-hint" hidden>Drag across cells to select a range. Pull the corner handle to extend it to the last row, then drag the range onto the output.</div>
+    <div class="of-muted" id="of-hint" hidden>Drag across cells to select a range. Pull the corner handle to extend it to the last row, then drag the range onto the output. To place a title, select one cell, click Header, drop that cell, then drag across the output cells that should hold its values. <span class="of-extend of-extend-tag" id="of-extend-note" hidden>Extends to last row</span></div>
   </section>
 
   <section class="of-win">
@@ -6223,8 +6225,14 @@ function openFormatBuilder() {
   renderFormat();
 }
 
+function formatHidePop() {
+  const pop = document.getElementById('of-type-pop');
+  pop.hidden = true;
+  document.body.classList.remove('of-pop-open');
+}
+
 function closeFormatBuilder() {
-  document.getElementById('of-type-pop').hidden = true;
+  formatHidePop();
   document.getElementById('of-ghost').hidden = true;
   document.getElementById('modal-format-save').classList.remove('open');
   document.getElementById('modal-format-sheet').classList.remove('open');
@@ -6348,8 +6356,10 @@ function formatSelBounds(sel) {
 }
 
 function formatPaintSel() {
-  document.querySelectorAll('.of-fill, .of-extend-tag, .of-mark-tag').forEach(el => el.remove());
+  document.querySelectorAll('#of-model .of-fill, #of-model .of-mark-tag').forEach(el => el.remove());
   document.querySelectorAll('.of-m-cell, .of-m-col').forEach(el => el.classList.remove('of-sel'));
+  const extendNote = document.getElementById('of-extend-note');
+  if (extendNote) extendNote.hidden = !(FB.sel && FB.sel.extend && FB.model);
   if (!FB.sel || !FB.model) return;
   const box = formatSelBounds(FB.sel);
   document.querySelectorAll('.of-m-cell').forEach(el => {
@@ -6373,15 +6383,6 @@ function formatPaintSel() {
   handle.style.left = (right - base.left + host.scrollLeft - 5) + 'px';
   handle.style.top = (bottom - base.top + host.scrollTop - 5) + 'px';
   host.appendChild(handle);
-  if (FB.sel.extend) {
-    const tag = document.createElement('div');
-    tag.className = 'of-extend of-extend-tag';
-    tag.textContent = 'Extends to last row';
-    tag.style.position = 'absolute';
-    tag.style.left = (right - base.left + host.scrollLeft + 8) + 'px';
-    tag.style.top = (bottom - base.top + host.scrollTop - 16) + 'px';
-    host.appendChild(tag);
-  }
   if (FB.marked) {
     const marked = host.querySelector('.of-m-cell[data-c="' + FB.marked.c + '"][data-r="' + FB.marked.r + '"]');
     if (marked) {
@@ -6509,7 +6510,7 @@ function formatEl(tag, className, text) {
 function formatPaintPop() {
   const pop = document.getElementById('of-type-pop');
   const block = FB.profile && FB.blockId ? FB.profile.columns.find(c => c.id === FB.blockId) : null;
-  if (!block) { pop.hidden = true; pop.innerHTML = ''; return; }
+  if (!block) { pop.innerHTML = ''; formatHidePop(); return; }
   pop.innerHTML = '';
   const types = outputFormatFieldTypes();
   types.forEach(type => {
@@ -6525,8 +6526,8 @@ function formatPaintPop() {
     if (block.type === type.id) label.style.fontWeight = '700';
     btn.appendChild(label);
     if (type.id === 'metier-tarifnr') btn.appendChild(formatEl('span', 'of-req', 'Required'));
-    else if (used) btn.appendChild(formatEl('span', 'of-used', 'Already used'));
-    else if (type.consolidate) btn.appendChild(formatEl('span', 'of-used', 'Used for consolidation'));
+    if (used) btn.appendChild(formatEl('span', 'of-used', 'Already used'));
+    else if (type.consolidate && type.id !== 'metier-tarifnr') btn.appendChild(formatEl('span', 'of-used', 'Used for consolidation'));
     pop.appendChild(btn);
   });
   const opt = formatEl('div', 'of-opt');
@@ -6606,12 +6607,8 @@ function formatPaintPop() {
   opt.appendChild(remove);
   pop.appendChild(opt);
   pop.hidden = false;
-  const anchor = document.querySelector('#of-output [data-block-id="' + block.id + '"]');
-  const rect = anchor ? anchor.getBoundingClientRect() : { right: 24, top: 80 };
-  const maxH = Math.max(240, window.innerHeight - 80);
-  pop.style.maxHeight = maxH + 'px';
-  pop.style.left = Math.max(8, Math.min(rect.right + 8, window.innerWidth - 296)) + 'px';
-  pop.style.top = '64px';
+  document.body.classList.add('of-pop-open');
+  pop.style.maxHeight = Math.max(240, window.innerHeight - 90) + 'px';
 }
 
 function formatPrefValue(raw, fallback) {
@@ -6754,6 +6751,8 @@ function formatOnDown(e) {
   if (!formatOpen() || e.button !== 0 || !FB.model) return;
   const hit = formatHit(e.clientX, e.clientY);
   if (!hit) return;
+  document.getElementById('of-ghost').hidden = true;
+  document.getElementById('of-park-note').hidden = true;
   const view = formatView(FB.model);
   if (hit.kind === 'data-fill') {
     const id = FB.armId || FB.blockId;
@@ -6767,6 +6766,7 @@ function formatOnDown(e) {
     const id = FB.armId || FB.blockId;
     const block = FB.profile && FB.profile.columns.find(item => item.id === id && item.headerAt);
     if (!block) return;
+    if (formatCover(block, hit.c, hit.r) === 'header') return;
     FB.drag = {
       mode: 'draw', pointer: e.pointerId, anchorC: hit.c, anchorR: hit.r, c2: hit.c, r2: hit.r,
       x: e.clientX, y: e.clientY, moved: false, blockId: block.id,
@@ -6799,11 +6799,14 @@ function formatOnDown(e) {
     return;
   }
   const inside = hit.kind === 'cell' && formatInsideSel(hit.c, hit.r);
-  if (hit.kind === 'col') {
+  const box = FB.sel ? formatSelBounds(FB.sel) : null;
+  const insideCol = hit.kind === 'col' && box && hit.c >= box.c1 && hit.c <= box.c2 && box.r1 === 0 && (box.r2 === view.rows - 1 || FB.sel.extend);
+  const insideRow = hit.kind === 'row' && box && hit.r >= box.r1 && hit.r <= box.r2 && box.c1 === 0 && box.c2 === view.cols - 1;
+  if (hit.kind === 'col' && !insideCol) {
     FB.sel = { c1: hit.c, c2: hit.c, r1: 0, r2: view.rows - 1, extend: false };
-  } else if (hit.kind === 'row') {
+  } else if (hit.kind === 'row' && !insideRow) {
     FB.sel = { c1: 0, c2: view.cols - 1, r1: hit.r, r2: hit.r, extend: false };
-  } else if (!inside) {
+  } else if (!inside && hit.kind === 'cell') {
     FB.sel = { c1: hit.c, c2: hit.c, r1: hit.r, r2: hit.r, extend: false };
   }
   FB.drag = {
@@ -6878,7 +6881,7 @@ function formatOnMove(e) {
   if (!FB.drag.moved && dist < 6) return;
   if (!FB.drag.moved && FB.drag.mode !== 'draw' && FB.drag.mode !== 'extend-data') {
     FB.blockId = null;
-    document.getElementById('of-type-pop').hidden = true;
+    formatHidePop();
   }
   FB.drag.moved = true;
   const hit = formatHit(e.clientX, e.clientY);
@@ -6953,8 +6956,16 @@ function formatOnUp(e) {
   const drag = FB.drag;
   FB.drag = null;
   FB.justDragged = drag.moved;
+  if (drag.moved) {
+    const stamp = Date.now();
+    FB.dragStamp = stamp;
+    setTimeout(() => {
+      if (FB.dragStamp === stamp) FB.justDragged = false;
+    }, 0);
+  }
   document.getElementById('of-ghost').hidden = true;
   document.getElementById('of-park-note').hidden = true;
+  document.querySelectorAll('#of-output .of-zone').forEach(el => el.classList.remove('of-zone'));
   if (drag.mode === 'draw' && drag.moved) {
     const c1 = Math.min(drag.anchorC, drag.c2);
     const c2 = Math.max(drag.anchorC, drag.c2);
@@ -6969,6 +6980,19 @@ function formatOnUp(e) {
       FB.armId = drag.blockId;
       renderFormat();
       return;
+    }
+    const cell = document.querySelector('#of-output [data-of-cell][data-c="' + c1 + '"][data-r="' + r1 + '"]');
+    const ghost = document.getElementById('of-ghost');
+    const note = document.getElementById('of-park-note');
+    if (cell) {
+      const rect = cell.getBoundingClientRect();
+      ghost.style.left = rect.left + 'px';
+      ghost.style.top = rect.top + 'px';
+      ghost.style.width = Math.max(rect.width, 120) + 'px';
+      ghost.style.height = Math.max(rect.height, 28) + 'px';
+      ghost.classList.add('bad');
+      ghost.hidden = false;
+      note.hidden = false;
     }
   }
   if (drag.mode === 'drag' && drag.moved && drag.snap && drag.snap.ok && FB.sel) {
@@ -7002,7 +7026,7 @@ document.addEventListener('click', e => {
   }
   if (!cell && FB.blockId && !e.target.closest('[data-action]')) {
     FB.blockId = null;
-    document.getElementById('of-type-pop').hidden = true;
+    formatHidePop();
   }
 });
 document.addEventListener('keydown', e => {
