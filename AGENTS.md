@@ -2,7 +2,7 @@
 
 Uniconverter is a single HTML file that customs freight forwarders use in the browser. They drop an Excel or CSV file, match its columns to a country format, and download the result. Saved column mappings stay in `localStorage` on that computer. The page loads SheetJS 0.18.5 to read files and ExcelJS 4.3.0 to write xlsx. There is no build step and no server.
 
-The owner is Bachir Bouti. The file to change is `index.html`.
+The owner is Bachir Bouti. The file to change is `index.html`. Read `RULES.md` at the start of every task. The full check is `npm run check`.
 
 ## How index.html is organised
 
@@ -56,4 +56,4 @@ npm test
 2. `node scripts/check-english.mjs` checks UI strings for French.
 3. `playwright test` serves the repo, opens `index.html` in Chromium, and walks the main flow. Screenshots land in `test-results/screenshots/`. The CDN scripts are served from `node_modules` during the test. The page still points at the CDN for real use.
 
-`npm run test:unit`, `npm run check:english`, and `npm run test:browser` run the parts on their own.
+`npm run test:unit`, `npm run check:english`, and `npm run test:browser` run the parts on their own. `npm run check` runs those three, then the generated-file check, the repo rules, and the pull request text. It stops at the first failure. GitHub runs `npm run check` on every pull request.
