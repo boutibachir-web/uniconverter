@@ -15,9 +15,9 @@ User-facing behavior of `index.html` on `main`. The test column names a check in
 | Look up an HS code from a reference file or a URL in Settings. | `parseHsDb`, `lookupHs`, `onHsToggle`, `openHsModal`, `loadSettings` | Unit test parses a reference sheet and looks up a SKU. |
 | Open a previous file from the Consolidate shortcut. | `ph-consolidate`, `runConsolidateToEdit` | Not covered in the browser. The group-and-sum rule is the `consolidateRows` unit test. |
 
-## Output format engine
+## Output format engine and builder
 
-Not on screen. The country list is unchanged. The functions live at the bottom of `index.html` and are covered by `tests/unit.test.mjs`. Switzerland and Germany still use `extractRowsLD` and `extractRowsDE`.
+The country list is unchanged. "Create output profile" opens `ph-format`. Switzerland and Germany still use `extractRowsLD` and `extractRowsDE`. A saved format is not offered in the converter yet.
 
 | Behavior | Where | Test |
 | --- | --- | --- |
@@ -30,6 +30,7 @@ Not on screen. The country list is unchanged. The functions live at the bottom o
 | Saved formats go to `ld_output_formats_v1`, newest first, 25 at most. A repeated name replaces the older one. Column mappings in `ld_profiles_v1` are left alone. | `saveOutputFormat`, `loadOutputFormats` | Unit test checks the cap, replacement, and the other key. |
 | One profile can be written to JSON and read back. | `exportOutputFormat`, `importOutputFormat` | Unit test round-trips a profile and rejects a file with no tariff number. |
 | Consolidation groups by tariff number, origin, and preference, and sums value, weights, and quantity. It still runs when the optional columns are absent. | `consolidateOutputRows` calls `consolidateRows` | Unit test sums two rows and ignores currency. |
+| Create output profile opens a builder. A model with several sheets is refused and not shown. A dragged column snaps onto the output. A busy cell is refused and the block goes back. Undo and redo restore it. The type list uses English names. Save stays off until a tariff number is chosen, then stores the format and downloads a test file. | `ph-format`, `formatReadModel`, `formatPreviewDrop`, `formatTestFile` | Browser test walks the screen and saves screenshots. Unit test checks the drop, the busy cell, and the test file. |
 
 ## Limitations
 
@@ -37,7 +38,7 @@ Checked against `index.html` on `main`. Two items from the original list are wro
 
 `.xls` input is exported as `.xlsx`. `doGenerateLD` names the file `*_LINEDROP.xlsx`. `doGenerateDE` names it `*_DBH.xlsx`. The browser test uploads `lines.xls` and the download is `lines_LINEDROP.xlsx`. A CSV upload is also written as `.xlsx` on this path. CSV download is a separate button on the review grid, and that file is Windows-1252 (`toCP1252`).
 
-There is no template import on the country screen. Output columns for Switzerland and Germany are still the fixed lists `LD_HEADER_TITLES` (21 columns) and `DBH_HEADERS` (16 columns). Saved mapping profiles store the source column names and apply only when the header list matches in length and order (`bestProfile`). The output-format engine can describe a new layout, but nothing on screen uses it yet.
+There is no template import on the country screen. Output columns for Switzerland and Germany are still the fixed lists `LD_HEADER_TITLES` (21 columns) and `DBH_HEADERS` (16 columns). Saved mapping profiles store the source column names and apply only when the header list matches in length and order (`bestProfile`). The output-format builder can describe a new layout and save it. The converter still does not use that saved layout when a client file is mapped.
 
 The Switzerland workbook does not contain the words passed only to `addRow` (TYP, TITLE, the column titles). `buildWorkbookLD` then paints a white fill by touching each cell, and the written file keeps the fill but not those words. Cells whose value is assigned again afterwards stay: the shipment reference, and every data cell. Measured by reading the xlsx from `buildWorkbookLD`. Germany assigns the header value again after the fill.
 

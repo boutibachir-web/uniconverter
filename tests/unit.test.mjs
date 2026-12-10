@@ -613,8 +613,147 @@ test('Switzerland and Germany row output stays the same', async () => {
   same(ldCells[10], [null, '2', '0', 'PAK', '00001234', '2', 'K2', '0', 'de', 'Lampe', '1.5', 'EUR', '0.5', '0.25', null, '380', 'INV-9', '15.06.2024', null, null, null]);
 });
 
-test('the output format engine adds no screen', () => {
-  assert.equal(w.document.getElementById('ph-format'), null);
+test('the builder screen opens from the country list and keeps that list', () => {
   assert.equal(w.document.getElementById('ph-country') != null, true);
+  assert.equal(w.document.getElementById('ph-format').classList.contains('active'), false);
+  assert.equal(w.document.getElementById('create-output-profile').textContent, 'Create output profile');
   assert.equal(w.OUTPUT_PROFILES.map(p => p.id).join(','), 'CH,DE,NL,PL,AT,BE');
+
+  w.openFormatBuilder();
+  assert.equal(w.document.getElementById('ph-format').classList.contains('active'), true);
+  assert.equal(w.document.getElementById('of-save').disabled, true);
+  assert.equal(w.document.getElementById('of-checklist').textContent.includes('Tariff number is required'), true);
+  assert.equal(w.document.getElementById('of-checklist').textContent.includes('Place a block'), true);
+  w.closeFormatBuilder();
+  assert.equal(w.document.getElementById('ph-country').classList.contains('active'), true);
+});
+
+test('the builder drops a block, refuses a busy cell, and writes a test file', () => {
+  const many = workbook({ Lines: [['HS Code'], ['1']], Notes: [['A']] });
+  const refused = w.formatReadModel(many, 'two.xlsx');
+  assert.equal(refused.ok, false);
+  assert.equal(refused.message, 'This file has several sheets. Use a file with a single sheet.');
+  assert.equal(refused.model, null);
+
+  const csv = w.formatReadModel(bytes('HS Code,Origin\n1234,cn\n8471300000,de\n'), 'model.csv');
+  assert.equal(csv.ok, true, csv.message);
+  assert.equal(csv.model.rows[0][0], 'HS Code');
+  assert.equal(csv.model.rows.length, 3);
+
+  const model = csv.model;
+  const column = w.formatSelectionBlocks(model, { c1: 0, c2: 0, r1: 0, r2: 2 }, 0, 1, 'last');
+  assert.equal(column[0].header, 'HS Code');
+  assert.equal(column[0].end.mode, 'last');
+  assert.equal(column[0].col, 'A');
+  const single = w.formatSelectionBlocks(model, { c1: 1, c2: 1, r1: 2, r2: 2 }, 2, 4, 'last');
+  assert.equal(single[0].end.mode, 'fixed');
+  assert.equal(single[0].end.row, 4);
+  assert.equal(single[0].col, 'C');
+  assert.equal(single[0].header, 'Origin');
+
+  const dropped = w.formatPreviewDrop(w.blankOutputProfile(''), column);
+  assert.equal(dropped.ok, true, dropped.error);
+  assert.equal(w.formatSaveHint(dropped.profile), 'Choose a field type to save');
+  const busy = w.formatPreviewDrop(dropped.profile, w.formatSelectionBlocks(model, { c1: 1, c2: 1, r1: 0, r2: 2 }, 0, 1, 'last'));
+  assert.equal(busy.ok, false);
+  assert.equal(busy.error, 'These cells are already used.');
+  assert.equal(busy.profile.columns.length, 1);
+
+  const typed = w.moveOutputBlock(dropped.profile, dropped.profile.columns[0].id, { type: 'metier-tarifnr' });
+  assert.equal(typed.ok, true, typed.error);
+  typed.profile.name = 'ACME';
+  typed.profile.format = 'csv';
+  assert.equal(w.formatSaveHint(typed.profile), '');
+  assert.equal(typed.profile.columns[0].options.restoreLeadingZeros, true);
+  const file = w.formatTestFile(typed.profile);
+  const lines = file.text.split('\r\n');
+  assert.equal(lines[0], 'HS Code');
+  assert.equal(lines[1], '00001234');
+  assert.equal(lines[2], '8471300000');
+
+  const ask = w.placeOutputBlock(typed.profile, {
+    col: 'B', startRow: 1, header: 'Note', type: 'metier-other', source: { kind: 'ask' },
+  });
+  ask.profile.format = 'csv';
+  ask.profile.name = 'ACME';
+  const withAsk = w.formatTestFile(ask.profile);
+  assert.equal(withAsk.text.includes('00001234'), true);
+  assert.equal(withAsk.text.includes('8471300000'), true);
+  assert.equal(withAsk.text.includes('Sample'), true);
+  assert.equal(w.formatSuggestName('invoice_acme.xlsx'), 'INVOICE_ACME');
+
+  const stretched = w.formatSelectionBlocks(model, { c1: 0, c2: 1, r1: 0, r2: 1, extend: true }, 0, 1, 'fixed');
+  assert.equal(stretched[0].end.mode, 'last');
+  assert.equal(stretched[1].end.mode, 'last');
+  assert.equal(stretched[1].col, 'B');
+  const fixedRange = w.formatSelectionBlocks(model, { c1: 0, c2: 1, r1: 0, r2: 1 }, 0, 2, 'fixed');
+  assert.equal(fixedRange[0].end.mode, 'fixed');
+  assert.equal(fixedRange[0].end.row, 3);
+  const bare = w.formatChecklist(w.blankOutputProfile(''));
+  assert.equal(bare.saveOk, false);
+  assert.equal(bare.items.some(item => item.text === 'Tariff number is required' && item.ok === false), true);
+  const untyped = w.formatChecklist(dropped.profile);
+  assert.equal(untyped.saveOk, false);
+  assert.equal(untyped.items.some(item => item.text === 'Choose a field type for block A1' && item.ok === false), true);
+  const ready = w.formatChecklist(typed.profile);
+  assert.equal(ready.saveOk, true);
+  assert.equal(ready.items.every(item => item.ok), true);
+});
+
+test('a header keeps its data zone anywhere, and the saved file remembers it', () => {
+  let profile = w.blankOutputProfile('Zone');
+  profile.name = 'Zone';
+  const placed = w.placeOutputBlock(profile, {
+    col: 'B', startRow: 2, end: { mode: 'fixed', row: 2 },
+    header: 'Weight', headerAt: { col: 'B', row: 2 }, type: 'metier-tarifnr',
+  });
+  assert.equal(placed.ok, true, placed.error);
+  const waiting = w.formatChecklist(placed.profile);
+  assert.equal(waiting.saveOk, false);
+  assert.equal(waiting.items.some(item => item.text === 'Add a data zone for Weight' && item.ok === false), true);
+
+  const covered = w.moveOutputBlock(placed.profile, placed.profile.columns[0].id, {
+    data: { col: 'B', row: 2, cols: 1, end: { mode: 'fixed', row: 2 } },
+  });
+  assert.equal(covered.ok, false);
+
+  const right = w.moveOutputBlock(placed.profile, placed.profile.columns[0].id, {
+    data: { col: 'C', row: 2, cols: 2, end: { mode: 'fixed', row: 2 } },
+  });
+  assert.equal(right.ok, true, right.error);
+  right.profile.format = 'csv';
+  const sheet = w.formatTestFile(right.profile);
+  assert.equal(sheet.rows[1][1], 'Weight');
+  assert.equal(sheet.rows[1][2], '00001234');
+  assert.equal(sheet.rows[1][3], '8471300000');
+
+  const below = w.moveOutputBlock(placed.profile, placed.profile.columns[0].id, {
+    data: { col: 'B', row: 3, cols: 1, end: { mode: 'fixed', row: 4 } },
+  });
+  const down = w.formatTestFile(Object.assign(below.profile, { format: 'csv' }));
+  assert.equal(down.rows[1][1], 'Weight');
+  assert.equal(down.rows[2][1], '00001234');
+  assert.equal(down.rows[3][1], '8471300000');
+
+  const one = w.moveOutputBlock(placed.profile, placed.profile.columns[0].id, {
+    data: { col: 'D', row: 4, cols: 1, end: { mode: 'fixed', row: 4 } },
+  });
+  const single = w.formatTestFile(Object.assign(one.profile, { format: 'csv' }));
+  assert.equal(single.rows[3][3], '00001234');
+  assert.equal(single.rows[1][1], 'Weight');
+
+  const column = w.moveOutputBlock(placed.profile, placed.profile.columns[0].id, {
+    data: { col: 'A', row: 5, cols: 1, end: { mode: 'last' } },
+  });
+  const extended = w.formatTestFile(Object.assign(column.profile, { format: 'csv' }));
+  assert.equal(extended.rows[4][0], '00001234');
+  assert.equal(extended.rows[5][0], '8471300000');
+
+  const saved = w.importOutputFormat(w.exportOutputFormat(right.profile));
+  assert.equal(saved.ok, true, saved.errors.join('; '));
+  assert.equal(saved.profile.columns[0].headerAt.col, 'B');
+  assert.equal(saved.profile.columns[0].headerAt.row, 2);
+  assert.equal(saved.profile.columns[0].data.col, 'C');
+  assert.equal(saved.profile.columns[0].data.cols, 2);
+  assert.equal(w.formatChecklist(saved.profile).items.some(item => item.text === 'Data zone added' && item.ok), true);
 });
