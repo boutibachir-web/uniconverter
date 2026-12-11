@@ -17,12 +17,12 @@ User-facing behavior of `index.html` on `main`. The test column names a check in
 
 ## Output format engine
 
-Not on screen. The country list is unchanged. The functions live at the bottom of `index.html` and are covered by `tests/unit.test.mjs`. Switzerland and Germany still use `extractRowsLD` and `extractRowsDE`.
+The country list is unchanged. `ph-format` paints a template and saves it with `saveOutputFormat`. Switzerland and Germany still use `extractRowsLD` and `extractRowsDE`.
 
 | Behavior | Where | Test |
 | --- | --- | --- |
 | A format is a named list of blocks. Each block has a column, a start row, a header, a source (client file, fixed value, or ask at conversion), a field type, and options. | `normalizeOutputProfile`, `placeOutputBlock` | Unit test builds a profile and reads the block back. |
-| Field types use the `metier-` prefix. Tariff number is required. Every other type can be used once. `Other` can be used more than once. | `outputFormatFieldTypes`, `validateOutputProfile` | Unit test checks the 16 types, the required tariff, and the once-only rule. |
+| Field types use the `metier-` prefix. Tariff number is required. `placeOutputBlock` still allows each type once, except Other. A profile saved from the paint screen sets `repeatTypes` and may repeat a type. | `outputFormatFieldTypes`, `validateOutputProfile` | Unit test checks the 16 types, the required tariff, the once-only placement, and a repeated type on a paint profile. |
 | Two blocks cannot share a cell. A refused move leaves the block where it was. Removing a block frees the cells. Fixed rows at the top count as occupied. | `placeOutputBlock`, `moveOutputBlock`, `removeOutputBlock` | Unit test covers overlap, a refused move, and fixed rows. |
 | Tariff number restores leading zeros up to 8 digits and does not shorten a longer code. The switch is on unless the profile turns it off. An empty tariff number is rejected. | `applyOutputField` calls `formatHsCode` and `hsValidate` | Unit test pads `1234`, keeps 10 digits and 12 digits, and keeps a short code when the switch is off. |
 | Origin, preference, amounts, dates, and goods text use the existing converters. | `applyOutputField` calls `sanitizeText`, `resolvePR`, `fmtNumStr`, `fmtDate` | Unit test compares results with those functions. |
