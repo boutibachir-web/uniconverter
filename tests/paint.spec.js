@@ -88,6 +88,7 @@ async function paintFile(page, file, shot, tariffLabel) {
   await expect(handle).toBeVisible();
   await handle.dblclick();
   await expect(page.locator('#pf-pins .hdl').first()).toBeVisible();
+  await page.waitForTimeout(600);
   for (let i = 0; i < 12; i++) {
     const text = (await page.locator('#pf-stxt').innerText()).trim();
     if (text === startN) break;
@@ -103,12 +104,15 @@ async function paintFile(page, file, shot, tariffLabel) {
   await page.screenshot({ path: path.join(shots, shot + '-keep.png') });
   await page.locator('#pf-undo').click();
 
-  for (let i = 0; i < 6 && await page.locator('#pf-status-link').count(); i++) {
-    await page.locator('#pf-status-link').click();
-    const cell = page.locator('#pf-grid td.un').first();
-    const row = await cell.getAttribute('data-r');
+  for (let i = 0; i < 12 && await page.locator('#pf-status-link').count(); i++) {
     await tool(page, 'ig');
-    await stroke(page, mid(await box(page.locator(`#pf-grid th[data-row="${row}"]`))));
+    const cell = page.locator('#pf-grid td.un').first();
+    await expect(cell).toBeVisible();
+    const row = await cell.getAttribute('data-r');
+    const head = page.locator(`#pf-grid th[data-row="${row}"]`);
+    const hb = await head.boundingBox();
+    const b = hb || await cell.boundingBox();
+    await stroke(page, { x: b.x + b.width / 2, y: b.y + Math.min(12, b.height / 2) });
     await page.locator('#pf-pop button', { hasText: 'Remove from output' }).click();
   }
   await expect(page.locator('#pf-save')).toBeEnabled();
@@ -150,6 +154,59 @@ test('paint the real xlsx template with the mouse', async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await paintFile(page, path.join(root, 'tests/fixtures/post-livraison.xlsx'), 'paint-xlsx', 'Customs Code CH');
+});
+
+test('two headers can share a type and the panel metadata reloads', async ({ page }) => {
+  test.setTimeout(90000);
+  fs.mkdirSync(shots, { recursive: true });
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/post-livraison.xlsx'));
+  const header = page.locator('#pf-grid td.hd', { hasText: /Gross\s*Weight/ }).last();
+  await header.click();
+  await page.screenshot({ path: path.join(shots, 'meta-before.png') });
+  await page.locator('#pType').selectOption('Gross weight');
+  await page.locator('#pDec').fill('3');
+  await page.locator('#pf-more').locator('summary').click();
+  await page.locator('#pEmpty').selectOption('default');
+  await page.locator('#pEmptyValue').fill('0');
+  await page.locator('#pGroup').selectOption('sum');
+  await page.locator('[data-map="from"]').first().fill('yes');
+  await page.locator('[data-map="to"]').first().fill('1');
+  await page.screenshot({ path: path.join(shots, 'meta-after.png') });
+  for (let i = 0; i < 4 && await page.locator('#pf-status-link').count(); i++) {
+    await page.locator('#pf-status-link').click();
+    const cell = page.locator('#pf-grid td.un').first();
+    const row = await cell.getAttribute('data-r');
+    await page.locator('#pf-palette [data-tool="ig"]').click();
+    const th = await page.locator(`#pf-grid th[data-row="${row}"]`).boundingBox();
+    await page.mouse.click(th.x + th.width / 2, th.y + 8);
+    await page.locator('#pf-pop button', { hasText: 'Remove from output' }).click();
+  }
+  await expect(page.locator('#pf-save')).toBeEnabled();
+  await page.locator('#pf-save').click();
+  await page.locator('#pf-name').fill('META');
+  await page.locator('#pf-dlg-ok').click();
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/post-livraison.xlsx'));
+  await page.locator('#pf-grid td.hd', { hasText: /Gross\s*Weight/ }).last().click();
+  await expect(page.locator('#pType')).toHaveValue('Gross weight');
+  await expect(page.locator('#pDec')).toHaveValue('3');
+  await page.locator('#pf-more').locator('summary').click();
+  await expect(page.locator('#pEmptyValue')).toHaveValue('0');
+  await expect(page.locator('#pGroup')).toHaveValue('sum');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ld_output_formats_v1')));
+  const col = stored.find(item => item.name === 'META').columns.find(item => item.header === 'Gross Weight');
+  expect(col.type).toBe('metier-gross-weight');
+  expect(col.options.paint.decimals).toBe(3);
+  expect(col.options.paint.emptyValue).toBe('0');
+  expect(col.options.paint.group).toBe('sum');
+  expect(col.options.paint.map[0].to).toBe('1');
+  expect(stored.find(item => item.name === 'META').columns.filter(item => item.type === 'metier-gross-weight').length).toBeGreaterThan(1);
 });
 
 test('paint the real csv template with the mouse', async ({ page }) => {

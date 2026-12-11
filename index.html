@@ -458,7 +458,11 @@ body.format-mode .hdr{display:none}
 #ph-format .bdg{position:absolute;top:3px;left:3px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;font-size:9.5px;font-weight:700;line-height:15px;text-align:center;pointer-events:none;background:#0B3F85;color:#fff}
 #ph-format .bdg.d{background:transparent;color:#3E6DB0;font-weight:600}
 #ph-format .grid tr.gap td,#ph-format .grid tr.gap th{background:repeating-linear-gradient(135deg,#FAFAFA,#FAFAFA 6px,#F3F3F6 6px,#F3F3F6 12px);height:22px}
-#pf-panel{flex:0 0 260px;background:#fff;border:1px solid var(--pf-line);border-radius:10px;overflow:auto}
+#pf-panel{flex:0 0 300px;background:#fff;border:1px solid var(--pf-line);border-radius:10px;overflow:auto}
+#pf-panel details{margin-top:14px;border-top:1px solid var(--pf-line);padding-top:8px}
+#pf-panel summary{cursor:pointer;font-weight:650;font-size:12px}
+#pf-panel .row2{display:flex;gap:6px;margin-top:4px}
+#pf-panel .row2 input{flex:1;min-width:0}
 #pf-panel .in{padding:14px 16px}
 #pf-panel h3{font-size:16px;font-weight:650;margin:0 0 12px;display:flex;align-items:center;gap:8px}
 #pf-panel h3 .bdg{position:static;display:inline-block}
@@ -5427,6 +5431,7 @@ function normalizeOutputProfile(profile) {
     columns: Array.isArray(p.columns) ? p.columns.map(c => ofNormalizeBlock(c, false)) : [],
   };
   if (p.layout && typeof p.layout === 'object' && !Array.isArray(p.layout)) out.layout = p.layout;
+  if (p.repeatTypes) out.repeatTypes = true;
   return out;
 }
 
@@ -5510,11 +5515,13 @@ function validateOutputProfile(profile) {
       errors.push('Invoice date uses DD.MM.YYYY.');
     }
   });
-  const typed = p.columns.filter(b => b.type && b.type !== 'metier-other');
-  OF_FIELD_TYPES.forEach(t => {
-    if (!t.once) return;
-    if (typed.filter(b => b.type === t.id).length > 1) errors.push(t.label + ' is already used.');
-  });
+  if (!p.repeatTypes) {
+    const typed = p.columns.filter(b => b.type && b.type !== 'metier-other');
+    OF_FIELD_TYPES.forEach(t => {
+      if (!t.once) return;
+      if (typed.filter(b => b.type === t.id).length > 1) errors.push(t.label + ' is already used.');
+    });
+  }
   if (!p.columns.some(b => b.type === 'metier-tarifnr')) errors.push('Tariff number is required on the profile.');
   for (let i = 0; i < p.columns.length; i++) {
     const park = ofParkingError(p.fixedRows, p.columns.slice(0, i), p.columns[i]);
@@ -5988,9 +5995,26 @@ function guessType(label,samples){
   if(/reference|^ref\b/.test(n))return "Internal reference";
   return null;
 }
-function usedTypes(except){return new Set(S.headers.filter(h=>h!==except&&h.type!=="Other").map(h=>h.type))}
+function paintDefaults(type){
+  const base={outFormat:"text",decimals:2,dateFormat:"DD.MM.YYYY",zeros:false,padTo:8,strip:false,upper:false,map:[],empty:"blank",emptyValue:"",group:"first",firstRow:false};
+  if(type==="Tariff number")return Object.assign(base,{zeros:true,group:"group"});
+  if(type==="Preference")return Object.assign(base,{group:"group",map:[{from:"yes",to:"1"},{from:"no",to:"0"}]});
+  if(type==="Country of origin")return Object.assign(base,{group:"group",upper:true});
+  if(type==="Value"||type==="Gross weight"||type==="Net weight")return Object.assign(base,{outFormat:"number",decimals:2,group:"sum"});
+  if(type==="Quantity"||type==="Number of packages")return Object.assign(base,{outFormat:"number",decimals:0,group:"sum"});
+  if(type==="Invoice date")return Object.assign(base,{outFormat:"date"});
+  return base;
+}
+function applyPaintDefaults(h){
+  const d=paintDefaults(h.type||"Other");
+  h.outFormat=d.outFormat;h.decimals=d.decimals;h.dateFormat=d.dateFormat;h.zeros=d.zeros;h.padTo=d.padTo;
+  h.strip=d.strip;h.upper=d.upper;h.map=d.map.map(x=>({from:x.from,to:x.to}));
+  h.empty=d.empty;h.emptyValue=d.emptyValue;h.group=d.group;h.firstRow=d.firstRow;
+  if(h.type==="Tariff number")h.padTo=zerosTarget(h);
+}
 function addHeaderCell(r,c,type){
-  const h={id:S.nextId++,r,c,label:clean(cellAt(r,c)?cellAt(r,c).text:""),type:type||"Other",source:"client",fixedValue:"",zeros:true};
+  const h={id:S.nextId++,r,c,label:clean(cellAt(r,c)?cellAt(r,c).text:""),type:type||"Other",source:"client",fixedValue:""};
+  applyPaintDefaults(h);
   S.headers.push(h);return h;
 }
 function rowSaysTotal(r){
@@ -6017,8 +6041,7 @@ function detect(){
     const tableLinks={};
     for(const c of hc){
       const samples=[];for(let r=hr+1;r<=Math.min(end,hr+30);r++)samples.push(filled(r,c)?clean(cellAt(r,c).text):"");
-      let type=guessType(clean(cellAt(hr,c).text),samples);
-      if(type&&usedTypes().has(type))type=null;
+      const type=guessType(clean(cellAt(hr,c).text),samples);
       const h=addHeaderCell(hr,c,type);
       tableLinks[c]=h.id;
     }
@@ -6029,6 +6052,7 @@ function detect(){
     if(runStart!==null)runs.push([runStart,prev]);
     for(const [c1,c2] of runs){const links={};for(let c=c1;c<=c2;c++)links[c]=tableLinks[c];
       S.blocks.push({id:S.nextBid++,kind:"dt",r1:hr+1,c1,r2:end,c2,rel:true,links})}
+    for(const h of S.headers)if(h.type==="Tariff number"){delete CUR.zc[h.id];h.padTo=zerosTarget(h)}
   }
   const inTable=(r)=>hr>=0&&r>=hr&&r<=S.tableEnd;
   for(let r=0;r<R;r++){
@@ -6044,7 +6068,7 @@ function detect(){
       if(!d||S.blocks.some(b=>d[0]>=b.r1&&d[0]<=b.r2&&d[1]>=b.c1&&d[1]<=b.c2))continue;
       const h=addHeaderCell(r,c,null);h.label=clean(t.replace(/:$/,""));
       const g=guessType(h.label,[clean(cellAt(d[0],d[1]).text)]);
-      if(g&&!usedTypes(h).has(g))h.type=g;
+      if(g){h.type=g;applyPaintDefaults(h)}
       S.blocks.push({id:S.nextBid++,kind:"dt",r1:d[0],c1:d[1],r2:d[0],c2:d[1],rel:false,links:{[d[1]]:h.id}});
     }
   }
@@ -6131,7 +6155,7 @@ function applyRect(tool,q){
     for(let r=q.r1;r<=q.r2&&n<400;r++)for(let c=q.c1;c<=q.c2;c++){
       if(!filled(r,c)||headerAt(r,c))continue;n++;
       carve({r1:r,r2:r,c1:c,c2:c});
-      let t=guessType(clean(cellAt(r,c).text),[]);if(t&&usedTypes().has(t))t=null;
+      const t=guessType(clean(cellAt(r,c).text),[]);
       addHeaderCell(r,c,t); // manual header: never re-attaches old auto-detected data
     }
     return null;
@@ -6410,18 +6434,52 @@ function renderStatus(){
   const ok=n===0&&!PEND&&tariff;pf$("pf-down").disabled=!ok;pf$("pf-save").disabled=!ok;
   if(n===0&&!tariff){pf$("pf-stxt").innerHTML="Tariff number is required";pf$("pf-stxt").style.display="";el.classList.add("blocked")}
 }
+const CODE_TYPES=["Article number","Tariff key","Invoice number","Internal reference","Other"];
 function renderPanel(){
   const p=pf$("pf-panel"),sh=S.openHid?headerById(S.openHid):null;
   p.hidden=!sh;if(!sh)return;
-  const used=usedTypes(sh),n=CUR.num.get(sh.id);
+  if(sh.outFormat==null)applyPaintDefaults(sh);
+  const n=CUR.num.get(sh.id);
+  const tariff=sh.type==="Tariff number";
+  const format=tariff?"text":(sh.outFormat||"text");
+  const codeLike=tariff||(format==="text"&&CODE_TYPES.includes(sh.type));
+  const maps=Array.isArray(sh.map)?sh.map:[];
+  const mapRows=maps.concat([{from:"",to:""}]);
+  const moreOpen=pf$("pf-more")&&pf$("pf-more").open;
   p.innerHTML=`<div class="in"><h3><span class="bdg">${n}</span>${esc(sh.label)}</h3>
-    <div class="fld"><label class="t">Type</label><select id="pType">${TYPES.map(t=>{const u=t!=="Other"&&used.has(t);return `<option value="${t}" ${t===sh.type?"selected":""} ${u?"disabled":""}>${t}${u?" — already used":""}</option>`}).join("")}</select></div>
+    <div class="fld"><label class="t">Type</label><select id="pType">${TYPES.map(t=>`<option value="${esc(t)}" ${t===sh.type?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
     <div class="fld"><label class="t">Source</label>
       <label class="radio"><input type="radio" name="src" value="client" ${sh.source==="client"?"checked":""}> From client file</label>
       <label class="radio"><input type="radio" name="src" value="fixed" ${sh.source==="fixed"?"checked":""}> Fixed value</label>
       ${sh.source==="fixed"?`<input type="text" id="pFixed" value="${esc(sh.fixedValue)}" style="margin:2px 0 4px 24px;width:calc(100% - 24px)">`:""}
       <label class="radio"><input type="radio" name="src" value="ask" ${sh.source==="ask"?"checked":""}> Ask at conversion</label></div>
-    ${sh.type==="Tariff number"?`<div class="fld"><label class="radio"><input type="checkbox" id="pZeros" ${sh.zeros!==false?"checked":""}> Restore missing leading zeros (${zerosTarget(sh)} digits)</label></div>`:""}
+    ${tariff?"":`<div class="fld"><label class="t">Output format</label><select id="pFormat">
+      <option value="text" ${format==="text"?"selected":""}>Text</option>
+      <option value="number" ${format==="number"?"selected":""}>Number</option>
+      <option value="date" ${format==="date"?"selected":""}>Date</option></select></div>`}
+    ${format==="number"?`<div class="fld"><label class="t">Decimals</label><input id="pDec" type="number" min="0" max="6" value="${Number(sh.decimals)||0}"></div>`:""}
+    ${format==="date"?`<div class="fld"><label class="t">Date format</label><select id="pDate">
+      ${["DD.MM.YYYY","YYYY-MM-DD","DD/MM/YYYY"].map(f=>`<option ${sh.dateFormat===f?"selected":""}>${f}</option>`).join("")}</select></div>`:""}
+    ${codeLike?`<div class="fld"><label class="radio"><input type="checkbox" id="pZeros" ${sh.zeros?"checked":""}> Leading zeros</label>
+      ${sh.zeros?`<select id="pPad"><option value="8" ${Number(sh.padTo)!==10?"selected":""}>8 digits</option><option value="10" ${Number(sh.padTo)===10?"selected":""}>10 digits</option></select>`:""}</div>`:""}
+    <details id="pf-more" ${moreOpen?"open":""}><summary>More</summary>
+      ${format==="text"?`<label class="radio"><input type="checkbox" id="pStrip" ${sh.strip?"checked":""}> Remove accents</label>
+      <label class="radio"><input type="checkbox" id="pUpper" ${sh.upper?"checked":""}> Uppercase</label>`:""}
+      <div class="fld"><label class="t">If empty</label><select id="pEmpty">
+        <option value="blank" ${sh.empty!=="default"&&sh.empty!=="autonumber"?"selected":""}>Leave blank</option>
+        <option value="default" ${sh.empty==="default"?"selected":""}>Default value</option>
+        <option value="autonumber" ${sh.empty==="autonumber"?"selected":""}>Auto-number 1, 2, 3</option></select>
+        ${sh.empty==="default"?`<input type="text" id="pEmptyValue" value="${esc(sh.emptyValue||"")}" placeholder="Default value">`:""}</div>
+      <div class="fld"><label class="t">Grouping</label><select id="pGroup">
+        <option value="group" ${sh.group==="group"?"selected":""}>Group key</option>
+        <option value="sum" ${sh.group==="sum"?"selected":""}>Sum</option>
+        <option value="first" ${sh.group!=="sum"&&sh.group!=="group"&&sh.group!=="join"?"selected":""}>Keep first</option>
+        <option value="join" ${sh.group==="join"?"selected":""}>Join with /</option></select></div>
+      <label class="radio"><input type="checkbox" id="pFirst" ${sh.firstRow?"checked":""}> First row only</label>
+      <div class="fld"><label class="t">Value mapping</label>
+        ${mapRows.map((row,i)=>`<div class="row2"><input type="text" data-map="from" data-i="${i}" value="${esc(row.from)}" placeholder="From"><input type="text" data-map="to" data-i="${i}" value="${esc(row.to)}" placeholder="To"></div>`).join("")}
+      </div>
+    </details>
   </div>`;
 }
 function computeFresh(){
@@ -6658,11 +6716,35 @@ pf$("pf-status").addEventListener("click",e=>{
 });
 pf$("pf-panel").addEventListener("change",e=>{
   const sh=S.openHid?headerById(S.openHid):null;if(!sh)return;
-  if(e.target.id==="pZeros"){pushHist();sh.zeros=e.target.checked;return}
-  if(e.target.id==="pType"){pushHist();sh.type=e.target.value;renderAll()}
-  else if(e.target.name==="src"){pushHist();sh.source=e.target.value;renderAll()}
+  if(e.target.id==="pZeros"){pushHist();sh.zeros=e.target.checked;if(sh.zeros&&sh.padTo!==8&&sh.padTo!==10)sh.padTo=sh.type==="Tariff number"?zerosTarget(sh):8;renderAll();return}
+  if(e.target.id==="pType"){pushHist();sh.type=e.target.value;applyPaintDefaults(sh);renderAll();return}
+  if(e.target.name==="src"){pushHist();sh.source=e.target.value;renderAll();return}
+  if(e.target.id==="pFormat"){pushHist();sh.outFormat=e.target.value;renderAll();return}
+  if(e.target.id==="pDate"){pushHist();sh.dateFormat=e.target.value;return}
+  if(e.target.id==="pPad"){pushHist();sh.padTo=Number(e.target.value);return}
+  if(e.target.id==="pEmpty"){pushHist();sh.empty=e.target.value;renderAll();return}
+  if(e.target.id==="pGroup"){pushHist();sh.group=e.target.value;return}
+  if(e.target.id==="pStrip"){pushHist();sh.strip=e.target.checked;return}
+  if(e.target.id==="pUpper"){pushHist();sh.upper=e.target.checked;return}
+  if(e.target.id==="pFirst"){pushHist();sh.firstRow=e.target.checked;return}
 });
-pf$("pf-panel").addEventListener("input",e=>{const sh=S.openHid?headerById(S.openHid):null;if(sh&&e.target.id==="pFixed")sh.fixedValue=e.target.value});
+function readMap(sh){
+  const rows=[];
+  pf$("pf-panel").querySelectorAll("[data-map='from']").forEach(inp=>{
+    const i=inp.dataset.i;
+    const to=pf$("pf-panel").querySelector(`[data-map='to'][data-i='${i}']`);
+    const from=inp.value.trim(), dest=to?to.value.trim():"";
+    if(from||dest)rows.push({from,to:dest});
+  });
+  sh.map=rows;
+}
+pf$("pf-panel").addEventListener("input",e=>{
+  const sh=S.openHid?headerById(S.openHid):null;if(!sh)return;
+  if(e.target.id==="pFixed")sh.fixedValue=e.target.value;
+  else if(e.target.id==="pDec")sh.decimals=Math.max(0,Math.min(6,Number(e.target.value)||0));
+  else if(e.target.id==="pEmptyValue")sh.emptyValue=e.target.value;
+  else if(e.target.dataset.map)readMap(sh);
+});
 pf$("pf-other").onclick=()=>{pf$("pf-editor").hidden=true;pf$("pf-landing").hidden=false;pf$("pf-file").value=""};
 pf$("pf-back").onclick=()=>closeFormatBuilder();
 pf$("pf-file").onchange=e=>{if(e.target.files[0])loadFile(e.target.files[0])};
@@ -6693,7 +6775,21 @@ function pfToEngine(profileName){
     }
     const typeId=PF_TYPE[h.type]||"metier-other";
     const options={};
-    if(typeId==="metier-tarifnr"){options.restoreLeadingZeros=h.zeros!==false;options.padTo=h.zeros!==false?zerosTarget(h):0}
+    if(typeId==="metier-tarifnr"){options.restoreLeadingZeros=h.zeros!==false;options.padTo=h.zeros!==false?(h.padTo||zerosTarget(h)):0}
+    options.paint={
+      outFormat:typeId==="metier-tarifnr"?"text":(h.outFormat||"text"),
+      decimals:Number(h.decimals)||0,
+      dateFormat:h.dateFormat||"DD.MM.YYYY",
+      padTo:Number(h.padTo)||8,
+      zeros:!!h.zeros,
+      strip:!!h.strip,
+      upper:!!h.upper,
+      map:Array.isArray(h.map)?h.map.filter(x=>x&&(x.from||x.to)).map(x=>({from:String(x.from||""),to:String(x.to||"")})): [],
+      empty:h.empty||"blank",
+      emptyValue:h.emptyValue||"",
+      group:h.group||"first",
+      firstRow:!!h.firstRow
+    };
     columns.push({
       col:colL(dataCol),
       startRow:h.r+1,
@@ -6705,7 +6801,7 @@ function pfToEngine(profileName){
     });
   }
   return {
-    name:profileName,format:"xlsx",csvSeparator:";",encoding:"windows-1252",fixedRows:[],columns:columns,
+    name:profileName,format:"xlsx",csvSeparator:";",encoding:"windows-1252",fixedRows:[],repeatTypes:true,columns:columns,
     layout:{file:S.name,sheet:S.sheetName,headers:S.headers,blocks:S.blocks,nextId:S.nextId,nextBid:S.nextBid,tableStart:S.tableStart,tableEnd:S.tableEnd,headerRow:S.headerRow}
   };
 }
