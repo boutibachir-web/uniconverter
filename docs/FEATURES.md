@@ -17,7 +17,7 @@ User-facing behavior of `index.html` on `main`. The test column names a check in
 
 ## Output format engine
 
-Not on screen. The country list is unchanged. The functions live at the bottom of `index.html` and are covered by `tests/unit.test.mjs`. Switzerland and Germany still use `extractRowsLD` and `extractRowsDE`.
+The country list is unchanged. `ph-format` paints a template and saves it with `saveOutputFormat`. Switzerland and Germany still use `extractRowsLD` and `extractRowsDE`.
 
 | Behavior | Where | Test |
 | --- | --- | --- |

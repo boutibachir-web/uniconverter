@@ -613,8 +613,9 @@ test('Switzerland and Germany row output stays the same', async () => {
   same(ldCells[10], [null, '2', '0', 'PAK', '00001234', '2', 'K2', '0', 'de', 'Lampe', '1.5', 'EUR', '0.5', '0.25', null, '380', 'INV-9', '15.06.2024', null, null, null]);
 });
 
-test('the output format engine adds no screen', () => {
-  assert.equal(w.document.getElementById('ph-format'), null);
-  assert.equal(w.document.getElementById('ph-country') != null, true);
+test('the paint screen does not replace Switzerland or Germany', () => {
+  assert.equal(w.document.getElementById('ph-format') != null, true);
+  assert.equal(w.document.getElementById('ph-country').classList.contains('active'), true);
+  assert.equal(w.document.getElementById('ph-format').classList.contains('active'), false);
   assert.equal(w.OUTPUT_PROFILES.map(p => p.id).join(','), 'CH,DE,NL,PL,AT,BE');
 });

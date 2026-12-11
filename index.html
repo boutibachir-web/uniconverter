@@ -397,6 +397,98 @@ body{background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,'SF Pro T
 .rep-pair input { width:100%; padding:8px 10px; border:1.5px solid var(--sep,#ddd); border-radius:9px; font:inherit; font-size:13px; font-family:monospace; box-sizing:border-box; }
 .rep-pair input:focus { outline:none; border-color:var(--blue,#007AFF); }
 .sub-lbl { display:block; font-size:9px; font-weight:700; color:var(--muted,#888); text-transform:uppercase; letter-spacing:.06em; margin-bottom:3px; }
+
+/* Profile painter — scoped so it does not restyle the converter */
+body.format-mode{align-items:stretch;padding:0;height:100vh;overflow:hidden}
+body.format-mode .hdr{display:none}
+#ph-format.active{display:flex;flex-direction:column;max-width:none;width:100%;height:100vh;animation:none}
+#ph-format [hidden]{display:none !important}
+#ph-format{--pf-bg:#F2F2F7;--pf-text:#1C1C1E;--pf-line:#E5E5EA;--pf-blue:#007AFF;--pf-red:#FF3B30;--hd:#A9C9F0;--hd-text:#0B2F5C;--dt:#C5DCF6;--ink:#0B3F85;--ig:#E9E9EE;--ig2:#DCDCE3;--keep:#E3E3E8;background:var(--pf-bg);color:var(--pf-text);font-size:13px}
+#ph-format button,#ph-format select,#ph-format input{font-family:inherit;font-size:12px;color:var(--pf-text)}
+#ph-format .pf-word{font-size:15px;font-weight:650;letter-spacing:-.02em}
+#ph-format .pf-word span{color:var(--pf-blue);font-weight:700}
+#ph-format .btn{height:30px;padding:0 14px;border:1px solid var(--pf-line);border-radius:8px;background:#fff;font-weight:500;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+#ph-format .btn:hover:not(:disabled){background:#F7F7FA}
+#ph-format .btn:disabled{color:#C7C7CC;cursor:not-allowed;background:#FAFAFA}
+#ph-format .btn.primary{background:var(--pf-blue);border-color:var(--pf-blue);color:#fff}
+#ph-format .btn.primary:hover:not(:disabled){background:#0A6FE8}
+#ph-format .btn.primary:disabled{background:#B9D7FF;border-color:#B9D7FF;color:#fff}
+#pf-landing{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px}
+#pf-drop{width:min(640px,92vw);height:260px;border:2px dashed #B8C4D6;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+#pf-drop.over{border-color:var(--pf-blue);background:#F0F6FF}
+#pf-drop h2{font-size:20px;font-weight:650;letter-spacing:-.02em}
+#pf-editor{height:100%;display:flex;flex-direction:column;min-width:1000px}
+#ph-format .topbar{flex:0 0 44px;display:flex;align-items:center;gap:14px;padding:0 16px;background:#fff;border-bottom:1px solid var(--pf-line)}
+#ph-format .sep{width:1px;height:16px;background:var(--pf-line)}
+#ph-format .grow{flex:1}
+#ph-format .file-pill{display:inline-flex;align-items:center;gap:6px;background:var(--pf-bg);border:1px solid var(--pf-line);border-radius:8px;padding:3px 8px;font-size:11px;font-weight:500}
+#ph-format .file-ext{font-size:9px;font-weight:700;letter-spacing:.06em;background:var(--pf-text);color:#fff;padding:2px 5px;border-radius:4px}
+#pf-body{flex:1 1 auto;min-height:0;display:flex}
+#pf-rail{flex:0 0 84px;display:flex;align-items:center;justify-content:center}
+#ph-format .side{display:flex;flex-direction:column;align-items:center;gap:10px}
+#ph-format .closeb{width:30px;height:30px;border-radius:50%;background:#fff;border:none;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
+#ph-format .tpill{width:56px;background:#fff;border-radius:28px;box-shadow:0 4px 18px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.06);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:10px}
+#ph-format .tool{width:40px;height:40px;border-radius:12px;border:none;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}
+#ph-format .tool:hover{background:#F3F2F8}
+#ph-format .tool.on{background:#E4DFF8}
+#ph-format [data-tip]:hover::after{content:attr(data-tip);position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);background:#1C1C1E;color:#fff;font-size:12px;padding:5px 9px;border-radius:7px;white-space:nowrap;z-index:200;pointer-events:none;font-weight:500}
+#ph-format .iconbtn{width:34px;height:34px;border-radius:9px;border:1px solid var(--pf-line);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#ph-format .iconbtn:disabled{opacity:.35;cursor:not-allowed}
+#pf-work{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 16px 0 0}
+#pf-main{flex:1 1 auto;min-height:0;display:flex;gap:12px}
+#ph-format .sheet-wrap{position:relative;flex:1 1 auto;min-width:0;background:#fff;border:1px solid var(--pf-line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+#pf-scroll{flex:1;overflow:auto;position:relative;user-select:none;-webkit-user-select:none}
+#ph-format table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:12px}
+#ph-format .grid th{position:sticky;background:#F5F5F7;color:#6E6E73;font-weight:500;font-size:10.5px;border-right:1px solid var(--pf-line);border-bottom:1px solid var(--pf-line);z-index:2}
+#ph-format .grid thead th{top:0;height:22px;text-align:center}
+#ph-format .grid tbody th{left:0;width:46px;min-width:46px;text-align:right;padding-right:8px;vertical-align:top;padding-top:6px;z-index:1}
+#ph-format .grid thead th.corner{left:0;z-index:3}
+#ph-format .grid td{position:relative;border-right:1px solid var(--pf-line);border-bottom:1px solid var(--pf-line);padding:5px 7px 5px 22px;vertical-align:top;white-space:pre-wrap;overflow:hidden;line-height:1.3;height:30px;word-break:break-word}
+#ph-format .grid td.num{text-align:right}
+#ph-format .grid td.hd{background:var(--hd);color:var(--hd-text);font-weight:600}
+#ph-format .grid td.dt{background:var(--dt)}
+#ph-format .grid td.ig{background:repeating-linear-gradient(135deg,var(--ig),var(--ig) 5px,var(--ig2) 5px,var(--ig2) 8px);color:#6E6E73}
+#ph-format .grid td.ik{background:var(--keep);color:#55555A}
+#ph-format .grid td.un{outline:2px dashed var(--pf-red);outline-offset:-2px}
+#ph-format .hdl{position:absolute;right:0;bottom:0;width:12px;height:12px;background:#0B3F85;border:2px solid #fff;border-radius:3px;cursor:crosshair;z-index:4;box-sizing:content-box;margin:0 -1px -1px 0}
+#ph-format .hdl.ig{background:#6E6E73}
+#pf-pins{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+#pf-pins .hdl{pointer-events:auto;position:absolute;right:auto;bottom:auto;margin:0}
+#ph-format .hdl.rel{width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800;line-height:1;border-radius:4px}
+#ph-format .bdg{position:absolute;top:3px;left:3px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;font-size:9.5px;font-weight:700;line-height:15px;text-align:center;pointer-events:none;background:#0B3F85;color:#fff}
+#ph-format .bdg.d{background:transparent;color:#3E6DB0;font-weight:600}
+#ph-format .grid tr.gap td,#ph-format .grid tr.gap th{background:repeating-linear-gradient(135deg,#FAFAFA,#FAFAFA 6px,#F3F3F6 6px,#F3F3F6 12px);height:22px}
+#pf-panel{flex:0 0 260px;background:#fff;border:1px solid var(--pf-line);border-radius:10px;overflow:auto}
+#pf-panel .in{padding:14px 16px}
+#pf-panel h3{font-size:16px;font-weight:650;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+#pf-panel h3 .bdg{position:static;display:inline-block}
+#ph-format .fld{margin-top:12px}
+#ph-format .fld>label.t{display:block;font-size:11px;font-weight:600;margin-bottom:5px}
+#pf-panel select,#pf-panel input[type=text],#pf-name{width:100%;height:30px;border:1px solid #D1D1D6;border-radius:7px;padding:0 8px;background:#fff}
+#ph-format .radio{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer}
+#pf-status{flex:0 0 52px;display:flex;align-items:center;gap:10px;padding:0 4px;font-size:12.5px}
+#pf-status .pill{padding:6px 12px;border-radius:8px}
+#pf-status.blocked .pill{background:#FFF3F0;color:#9B1D15;border:1px solid #FFD8D3}
+#pf-status .sl{cursor:pointer;text-decoration:underline;text-underline-offset:2px;font-weight:600}
+#pf-pop{position:fixed;z-index:60;background:#fff;border:1px solid #D1D1D6;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:8px;display:flex;flex-direction:column;gap:3px;min-width:230px}
+#pf-pop button{border:1px solid transparent;background:#fff;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:10px;font-weight:500}
+#pf-pop button:hover{background:#F2F2F7}
+#ph-format .pvs{width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.18);flex:none}
+#ph-format .pvs.hatch{background:repeating-linear-gradient(135deg,var(--ig),var(--ig) 4px,var(--ig2) 4px,var(--ig2) 7px)}
+#ph-format .pvs.plain{background:var(--keep)}
+#pf-grid.paint td,#pf-grid.paint th{cursor:none}
+#pf-cursor{position:fixed;left:0;top:0;width:32px;height:32px;pointer-events:none;z-index:100}
+#ph-format dialog{border:none;border-radius:14px;padding:0;box-shadow:0 20px 60px rgba(0,0,0,.3);width:min(420px,92vw)}
+#ph-format dialog::backdrop{background:rgba(0,0,0,.35)}
+#ph-format dialog .dh{padding:14px 18px;border-bottom:1px solid var(--pf-line);font-weight:650}
+#ph-format .pf-dlg-in{padding:14px 18px}
+#ph-format dialog .df{padding:12px 18px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--pf-line)}
+#pf-dlg-err{color:#9B1D15;margin-top:8px;font-size:12px;min-height:16px}
+#ph-format .grid td.pv-hd,#ph-format .grid th.pv-hd{box-shadow:inset 0 0 0 3px #5B9BF0}
+#ph-format .grid td.pv-dt,#ph-format .grid th.pv-dt{box-shadow:inset 0 0 0 3px #7EB3F0}
+#ph-format .grid td.pv-ig,#ph-format .grid th.pv-ig{box-shadow:inset 0 0 0 3px #9A9AA2}
+#ph-format .grid td.pv-er,#ph-format .grid th.pv-er{box-shadow:inset 0 0 0 3px #C7C7CC}
+
 </style>
 </head>
 <body>
@@ -433,7 +525,69 @@ body{background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,'SF Pro T
   <div class="up-title">Choose output.</div>
   <div class="up-sub" style="margin-bottom:20px">Select the destination country / format.</div>
   <div class="country-grid" id="country-grid"></div>
+  <button class="btn btn-ghost" id="create-output-profile" data-action="open-format-builder" type="button" style="margin-top:8px">Create output profile</button>
   <div class="err" id="err-country"></div>
+</div>
+
+<div class="ph" id="ph-format">
+  <div id="pf-landing">
+    <div class="pf-word">Uni<span>converter</span></div>
+    <div id="pf-drop">
+      <h2>Drop your template here</h2>
+      <label class="btn primary" for="pf-file">Choose a file…</label>
+      <input type="file" id="pf-file" accept=".xlsx,.xls,.csv" hidden>
+    </div>
+  </div>
+  <div id="pf-editor" hidden>
+    <div class="topbar">
+      <div class="pf-word">Uni<span>converter</span></div><div class="sep"></div>
+      <div style="font-weight:500">New profile</div>
+      <div class="file-pill"><span class="file-ext" id="pf-fext">XLSX</span><span id="pf-fname"></span></div>
+      <div class="grow"></div>
+      <button class="iconbtn" id="pf-undo" type="button" data-tip="Undo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3A3A3C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 L4 12 L9 17"/><path d="M4 12 H15 A5 5 0 0 1 15 22 H11" transform="translate(0,-5)"/></svg></button>
+      <button class="iconbtn" id="pf-redo" type="button" data-tip="Redo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3A3A3C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7 L20 12 L15 17"/><path d="M20 12 H9 A5 5 0 0 0 9 22 H13" transform="translate(0,-5)"/></svg></button>
+      <button class="btn" id="pf-back" type="button">Back</button>
+      <button class="btn" id="pf-other" type="button">Open another file</button>
+    </div>
+    <div id="pf-body">
+      <div id="pf-rail"><div class="side">
+        <button class="closeb" id="pf-close" type="button" data-tip="Close tools">×</button>
+        <div class="tpill" id="pf-palette">
+          <button class="tool on" type="button" data-tool="ptr" data-tip="Select"></button>
+          <button class="tool" type="button" data-tool="hd" data-tip="Header"></button>
+          <button class="tool" type="button" data-tool="dt" data-tip="Data"></button>
+          <button class="tool" type="button" data-tool="ig" data-tip="Ignore"></button>
+          <button class="tool" type="button" data-tool="er" data-tip="Eraser"></button>
+        </div>
+      </div></div>
+      <div id="pf-work">
+        <div id="pf-main">
+          <div class="sheet-wrap"><div id="pf-scroll"><table class="grid" id="pf-grid"></table></div><div id="pf-pins"></div></div>
+          <div id="pf-panel" hidden></div>
+        </div>
+        <div id="pf-status">
+          <span class="pill" id="pf-stxt"></span>
+          <span class="grow"></span>
+          <button class="btn" id="pf-down" type="button" disabled>Download test file</button>
+          <button class="btn primary" id="pf-save" type="button" disabled>Save profile</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="pf-pop" hidden></div>
+  <div id="pf-cursor" hidden></div>
+  <dialog id="pf-dlg">
+    <div class="dh">Save profile</div>
+    <div class="pf-dlg-in">
+      <label class="t" for="pf-name">Profile name</label>
+      <input id="pf-name" type="text" autocomplete="off">
+      <div id="pf-dlg-err"></div>
+    </div>
+    <div class="df">
+      <button class="btn" id="pf-dlg-close" type="button">Cancel</button>
+      <button class="btn primary" id="pf-dlg-ok" type="button">Save</button>
+    </div>
+  </dialog>
 </div>
 
 
@@ -1586,7 +1740,7 @@ document.getElementById('modal-profiles-list').addEventListener('click', e => {
 // PHASE NAVIGATION
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const PHASES = ['country','upload','mapping','configure','done','edit'];
+const PHASES = ['country','upload','mapping','configure','done','edit','format'];
 
 // Show the given phase, update the step dots, and clear error states
 function showPhase(name) {
@@ -1602,6 +1756,7 @@ function showPhase(name) {
     if (d) d.className = 'sd' + (i < idx ? ' done' : i === idx ? ' active' : '');
   });
   document.getElementById('ph-consolidate').classList.remove('active');
+  document.body.classList.toggle('format-mode', name === 'format');
   document.querySelectorAll('.err').forEach(e => e.classList.remove('on'));
 }
 
@@ -5262,7 +5417,7 @@ function ofNormalizeFixedRows(rows) {
 
 function normalizeOutputProfile(profile) {
   const p = profile || {};
-  return {
+  const out = {
     id: p.id ? String(p.id) : '',
     name: p.name == null ? '' : String(p.name).trim(),
     format: p.format == null || p.format === '' ? 'xlsx' : p.format,
@@ -5271,6 +5426,8 @@ function normalizeOutputProfile(profile) {
     fixedRows: ofNormalizeFixedRows(p.fixedRows),
     columns: Array.isArray(p.columns) ? p.columns.map(c => ofNormalizeBlock(c, false)) : [],
   };
+  if (p.layout && typeof p.layout === 'object' && !Array.isArray(p.layout)) out.layout = p.layout;
+  return out;
 }
 
 function blankOutputProfile(name) {
@@ -5731,6 +5888,862 @@ function importOutputFormat(json) {
 }
 
 
+
+// Profile painter. The state S here is local to this function.
+(function(){
+const TYPES=["Tariff number","Article number","Tariff key","Preference","Country of origin","Goods description","Value","Currency","Gross weight","Net weight","Quantity","Invoice number","Number of packages","Internal reference","Invoice date","Other"];
+const NUMERIC_TYPES=["Value","Gross weight","Net weight","Quantity","Number of packages"];
+const pf$=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const K=(r,c)=>r*1024+c;
+const KR=k=>Math.floor(k/1024),KC=k=>k%1024;
+const A=(r,c)=>XLSX.utils.encode_cell({r,c});
+const colL=c=>XLSX.utils.encode_col(c);
+let S=null;
+
+/* ---------------- icons (flat pencils, Canva-like) ---------------- */
+function pencilSVG(tip,size){
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"><g stroke="#3A3A3C" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"><path d="M 4.74 17.07 L 17.04 4.76 L 19.24 6.96 L 6.93 19.26 Z" fill="${tip}"/><path d="M 17.04 4.76 L 18.46 3.35 L 20.65 5.54 L 19.24 6.96 Z" fill="#D6D6DA"/><path d="M 2.30 21.70 L 4.74 17.07 L 6.93 19.26 Z" fill="#F3E2C7"/><path d="M 2.30 21.70 L 3.28 19.85 L 4.15 20.72 Z" fill="#3A3A3C" stroke="none"/></g></svg>`;
+}
+function pointerSVG(size){return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="M6 3.2 L6 18.6 L9.9 14.9 L12.4 20.4 L15 19.2 L12.5 13.9 L17.8 13.6 Z" fill="#fff" stroke="#2B2B2E" stroke-width="1.4" stroke-linejoin="round"/></svg>`}
+function eraserSVG(size){return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"><g transform="rotate(-40 12 12)" stroke="#3A3A3C" stroke-width="1.3" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="1.8" fill="#fff"/><path d="M13 8 H19.2 A1.8 1.8 0 0 1 21 9.8 V14.2 A1.8 1.8 0 0 1 19.2 16 H13 Z" fill="#F4C6D4"/></g></svg>`}
+const TIP={hd:"#3B82E0",dt:"#7EB3F0",ig:"#8E8E96"};
+function toolSVG(t,size){return t==="ptr"?pointerSVG(size):t==="er"?eraserSVG(size):pencilSVG(TIP[t],size)}
+function initIcons(){for(const b of document.querySelectorAll("#pf-palette .tool"))b.innerHTML=toolSVG(b.dataset.tool,24)}
+
+/* ---------------- loading ---------------- */
+function loadWorkbook(wb,name){
+  const sn=wb.SheetNames[0], ws=wb.Sheets[sn];
+  const ref=XLSX.utils.decode_range(ws["!ref"]||"A1:A1");
+  const R=ref.e.r+1, C=ref.e.c+1, cells=[];
+  for(const key of Object.keys(ws)){
+    if(key[0]==="!")continue;
+    const a=XLSX.utils.decode_cell(key), cell=ws[key];
+    if(cell.v===undefined||cell.v===null)continue;
+    const text=(cell.w!==undefined?String(cell.w):String(cell.v));
+    if(text.trim()==="")continue;
+    (cells[a.r]=cells[a.r]||[])[a.c]={t:cell.t,v:cell.v,text};
+  }
+  S={name,sheetName:sn,R,C,cells,headers:[],blocks:[],nextId:1,nextBid:1,
+     tool:"ptr",openHid:null,hist:[],fut:[],ext:(name.split(".").pop()||"").toUpperCase(),
+     tableStart:-1,tableEnd:-1,headerRow:-1,lastContentRow:0,fresh:new Set()};
+  S.cells.forEach((row,r)=>{if(row)S.lastContentRow=r});
+  S.widths=computeWidths();
+  const lay=savedLayout(name);
+  if(lay){S.headers=lay.headers;S.blocks=lay.blocks;S.nextId=lay.nextId;S.nextBid=lay.nextBid;S.tableStart=lay.tableStart;S.tableEnd=lay.tableEnd;S.headerRow=lay.headerRow}
+  else detect();
+  S.hist=[];S.fut=[];
+  pf$("pf-landing").hidden=true;pf$("pf-editor").hidden=false;
+  pf$("pf-fname").textContent=name;pf$("pf-fext").textContent=S.ext;
+  renderAll();
+}
+function loadFile(file){
+  const rd=new FileReader();
+  if(/\.csv$/i.test(file.name)){
+    rd.onload=()=>{const t=rd.result,head=t.slice(0,3000);
+      const FS=[";","\t",","].map(s=>[s,head.split(s).length]).sort((a,b)=>b[1]-a[1])[0][0];
+      loadWorkbook(XLSX.read(t,{type:"string",raw:true,FS}),file.name)};
+    rd.readAsText(file);
+  }else{
+    rd.onload=()=>loadWorkbook(XLSX.read(new Uint8Array(rd.result),{type:"array"}),file.name);
+    rd.readAsArrayBuffer(file);
+  }
+}
+function computeWidths(){
+  const w=[];
+  for(let c=0;c<S.C;c++){
+    let m=4;
+    for(let r=0;r<Math.min(S.R,60);r++){const x=S.cells[r]&&S.cells[r][c];if(!x)continue;
+      const L=Math.max(...x.text.split(/\r?\n/).map(s=>s.length));if(L<40)m=Math.max(m,L)}
+    w.push(Math.max(96,Math.min(190,Math.round(m*6.6+24))));
+  }
+  return w;
+}
+/* ---------------- cell helpers ---------------- */
+const cellAt=(r,c)=>S.cells[r]&&S.cells[r][c]||null;
+const filled=(r,c)=>!!cellAt(r,c);
+const isNumeric=(r,c)=>{const x=cellAt(r,c);return !!x&&(x.t==="n"||/^-?\d+([.,]\d+)?$/.test(x.text.trim()))};
+const clean=s=>s.replace(/\s+/g," ").trim();
+
+/* ---------------- auto-detection (TableSense-inspired, simple rules) ---------------- */
+function guessType(label,samples){
+  const n=clean(label).toLowerCase();
+  const ne=samples.filter(x=>x!==""),pct=re=>ne.length&&ne.filter(x=>re.test(x)).length>=0.8*ne.length;
+  if(/tariff key|statistical key/.test(n))return "Tariff key";
+  if(/gross/.test(n)&&/weight/.test(n))return "Gross weight";
+  if(/net/.test(n)&&/weight/.test(n))return "Net weight";
+  if(/unit/.test(n)&&/weight/.test(n))return null;
+  if(/^(customs|customes) code$/.test(n))return null;
+  if(/(customs|customes) code ch|tariff|hs[ -]?code|commodity/.test(n)&&(!ne.length||pct(/^\d+$/)))return "Tariff number";
+  if(/pref/.test(n))return "Preference";
+  if(/origin/.test(n))return "Country of origin";
+  if(/net amount|^amount|^value|invoice value/.test(n))return "Value";
+  if(/currency|^curr/.test(n))return "Currency";
+  if(/invoice (no|nr|num)/.test(n))return "Invoice number";
+  if(/date/.test(n))return "Invoice date";
+  if(/product name|description|goods/.test(n))return "Goods description";
+  if(/product (number|no)|article|item (no|number)|sku/.test(n))return "Article number";
+  if(/^pcs|qty|quantity|pieces/.test(n))return "Quantity";
+  if(/colli|packages|parcels/.test(n))return "Number of packages";
+  if(/reference|^ref\b/.test(n))return "Internal reference";
+  return null;
+}
+function usedTypes(except){return new Set(S.headers.filter(h=>h!==except&&h.type!=="Other").map(h=>h.type))}
+function addHeaderCell(r,c,type){
+  const h={id:S.nextId++,r,c,label:clean(cellAt(r,c)?cellAt(r,c).text:""),type:type||"Other",source:"client",fixedValue:"",zeros:true};
+  S.headers.push(h);return h;
+}
+function rowSaysTotal(r){
+  for(let c=0;c<S.C;c++){const x=cellAt(r,c);if(x&&/^totals?:?$/i.test(clean(x.text)))return true}
+  return false;
+}
+function detect(){
+  const {R,C}=S;let hr=-1;
+  for(let r=0;r<Math.min(R,80)&&hr<0;r++){
+    const cols=[];for(let c=0;c<C;c++)if(filled(r,c))cols.push(c);
+    if(cols.length<3)continue;
+    if(cols.filter(c=>!isNumeric(r,c)).length<cols.length*0.8)continue;
+    let good=0,anyNum=false;
+    for(let k=1;k<=3;k++){const f=cols.filter(c=>filled(r+k,c)).length;if(f>=cols.length*0.6)good++;if(cols.some(c=>isNumeric(r+k,c)))anyNum=true;}
+    if(good>=2&&anyNum)hr=r;
+  }
+  S.headerRow=hr;
+  if(hr>=0){
+    const hc=[];for(let c=0;c<C;c++)if(filled(hr,c))hc.push(c);
+    let key=hc[0],best=-1;
+    for(const c of hc){let f=0;for(let k=1;k<=30;k++)if(filled(hr+k,c))f++;if(f>=27){key=c;break}if(f>best){best=f;key=c}}
+    let end=hr;while(end+1<R&&filled(end+1,key)&&!rowSaysTotal(end+1))end++;
+    S.tableStart=hr+1;S.tableEnd=end;
+    const tableLinks={};
+    for(const c of hc){
+      const samples=[];for(let r=hr+1;r<=Math.min(end,hr+30);r++)samples.push(filled(r,c)?clean(cellAt(r,c).text):"");
+      let type=guessType(clean(cellAt(hr,c).text),samples);
+      if(type&&usedTypes().has(type))type=null;
+      const h=addHeaderCell(hr,c,type);
+      tableLinks[c]=h.id;
+    }
+    // one RELATIVE block per run of neighbouring header columns: it follows the length of the table
+    const cols=Object.keys(tableLinks).map(Number).sort((a,b)=>a-b);
+    let runStart=null,prev=null;const runs=[];
+    for(const c of cols){if(runStart===null){runStart=c}else if(c!==prev+1){runs.push([runStart,prev]);runStart=c}prev=c}
+    if(runStart!==null)runs.push([runStart,prev]);
+    for(const [c1,c2] of runs){const links={};for(let c=c1;c<=c2;c++)links[c]=tableLinks[c];
+      S.blocks.push({id:S.nextBid++,kind:"dt",r1:hr+1,c1,r2:end,c2,rel:true,links})}
+  }
+  const inTable=(r)=>hr>=0&&r>=hr&&r<=S.tableEnd;
+  for(let r=0;r<R;r++){
+    if(inTable(r))continue;
+    let cnt=0;for(let c=0;c<C;c++)if(filled(r,c))cnt++;
+    if(cnt>4)continue;
+    for(let c=0;c<C;c++){
+      const x=cellAt(r,c);if(!x||isNumeric(r,c))continue;
+      const t=x.text.trim();if(!/[A-Za-z]{2}/.test(t))continue;const colon=/:$/.test(t);
+      let d=null;
+      if(filled(r,c+1)&&(colon||isNumeric(r,c+1))&&!/:$/.test(cellAt(r,c+1).text.trim()))d=[r,c+1];
+      else if(colon&&filled(r+1,c)&&!inTable(r+1)&&!/:$/.test(cellAt(r+1,c).text.trim()))d=[r+1,c];
+      if(!d||S.blocks.some(b=>d[0]>=b.r1&&d[0]<=b.r2&&d[1]>=b.c1&&d[1]<=b.c2))continue;
+      const h=addHeaderCell(r,c,null);h.label=clean(t.replace(/:$/,""));
+      const g=guessType(h.label,[clean(cellAt(d[0],d[1]).text)]);
+      if(g&&!usedTypes(h).has(g))h.type=g;
+      S.blocks.push({id:S.nextBid++,kind:"dt",r1:d[0],c1:d[1],r2:d[0],c2:d[1],rel:false,links:{[d[1]]:h.id}});
+    }
+  }
+}
+
+
+/* ---------------- blocks / ownership ---------------- */
+function headerById(id){return S.headers.find(h=>h.id===id)}
+function headerAt(r,c){return S.headers.find(h=>h.r===r&&h.c===c)}
+// effective rectangle: a RELATIVE block that starts inside the table runs down to the last row of the table
+function eff(b){
+  const r2=(b.rel&&b.r1<=S.tableEnd)?Math.max(b.r2,S.tableEnd):b.r2;
+  return {r1:b.r1,r2,c1:b.c1,c2:b.c2};
+}
+function owners(){
+  const m=new Map();
+  for(const b of S.blocks){const q=eff(b);
+    for(let r=q.r1;r<=q.r2;r++)for(let c=q.c1;c<=q.c2;c++){
+      if(b.kind==="ig")m.set(K(r,c),{kind:b.action==="keep"?"ik":"ig",b});
+      else{const h=b.links[c]&&headerById(b.links[c]);m.set(K(r,c),{kind:"dt",h:h||null,b})}
+    }}
+  for(const h of S.headers)m.set(K(h.r,h.c),{kind:"hd",h});
+  return m;
+}
+function computeUnassigned(own){
+  const out=[];
+  for(let r=0;r<S.cells.length;r++){const row=S.cells[r];if(!row)continue;
+    for(let c=0;c<row.length;c++)if(row[c]){const o=own.get(K(r,c));if(!o||(o.kind==="dt"&&!o.h))out.push([r,c])}}
+  return out;
+}
+function numberHeaders(){
+  const hs=S.headers.slice().sort((a,b)=>a.r-b.r||a.c-b.c),m=new Map();
+  hs.forEach((h,i)=>m.set(h.id,i+1));return m;
+}
+// remove a rectangle from every block (splitting blocks as needed)
+function carve(X,exceptId){
+  const out=[];
+  for(const b of S.blocks){
+    if(b.id===exceptId){out.push(b);continue}
+    const E=eff(b);
+    if(X.r2<E.r1||X.r1>E.r2||X.c2<E.c1||X.c1>E.c2){out.push(b);continue}
+    const pieces=[];
+    if(X.r1>E.r1)pieces.push({r1:E.r1,r2:X.r1-1,c1:E.c1,c2:E.c2});
+    if(X.r2<E.r2)pieces.push({r1:X.r2+1,r2:E.r2,c1:E.c1,c2:E.c2});
+    const mr1=Math.max(E.r1,X.r1),mr2=Math.min(E.r2,X.r2);
+    if(X.c1>E.c1)pieces.push({r1:mr1,r2:mr2,c1:E.c1,c2:X.c1-1});
+    if(X.c2<E.c2)pieces.push({r1:mr1,r2:mr2,c1:X.c2+1,c2:E.c2});
+    for(const p of pieces){
+      out.push({...b,id:S.nextBid++,r1:p.r1,r2:p.r2,c1:p.c1,c2:p.c2,links:{...b.links},rel:b.rel&&p.r2===E.r2&&b.r1<=S.tableEnd});
+    }
+  }
+  S.blocks=out;
+}
+function dropHeader(h){S.headers=S.headers.filter(x=>x!==h);if(S.openHid===h.id)S.openHid=null}
+function nearestHeaderAbove(c,r){let best=null;for(const h of S.headers)if(h.c===c&&h.r<r&&(!best||h.r>best.r))best=h;return best}
+function nearestHeaderLeft(r,c){let best=null;for(const h of S.headers)if(h.r===r&&h.c<c&&(!best||h.c>best.c))best=h;return best}
+// a freshly painted header re-adopts data that lost its header
+function relink(h){
+  for(const b of S.blocks){if(b.kind!=="dt")continue;
+    for(let c=b.c1;c<=b.c2;c++){
+      if(b.links[c]&&headerById(b.links[c]))continue;
+      const above=h.c===c&&h.r<b.r1,left=h.r===b.r1&&h.c<c&&b.r1===b.r2;
+      if(above||left)b.links[c]=h.id;
+    }}
+}
+
+/* ---------------- history ---------------- */
+const snap=()=>JSON.stringify({h:S.headers,b:S.blocks,n:S.nextId,g:S.nextBid});
+function restore(s){const o=JSON.parse(s);S.headers=o.h;S.blocks=o.b;S.nextId=o.n;S.nextBid=o.g;if(S.openHid&&!headerById(S.openHid))S.openHid=null}
+function pushHist(pre){S.hist.push(pre||snap());if(S.hist.length>100)S.hist.shift();S.fut=[]}
+function undo(){if(PEND){cancelPending();return}if(!S.hist.length)return;S.fut.push(snap());restore(S.hist.pop());renderAll()}
+function redo(){if(PEND)cancelPending(true);if(!S.fut.length)return;S.hist.push(snap());restore(S.fut.pop());renderAll()}
+
+/* ---------------- painting (one rectangle = one stroke) ---------------- */
+function rectOf(a,b){return{r1:Math.min(a[0],b[0]),r2:Math.max(a[0],b[0]),c1:Math.min(a[1],b[1]),c2:Math.max(a[1],b[1])}}
+// applies a tool to a rectangle on the CURRENT state. returns id of an ignore block when one was created
+function applyRect(tool,q){
+  if(tool==="er"){
+    for(const h of S.headers.slice())if(h.r>=q.r1&&h.r<=q.r2&&h.c>=q.c1&&h.c<=q.c2)dropHeader(h);
+    carve(q);return null;
+  }
+  if(tool==="hd"){
+    let n=0;
+    for(let r=q.r1;r<=q.r2&&n<400;r++)for(let c=q.c1;c<=q.c2;c++){
+      if(!filled(r,c)||headerAt(r,c))continue;n++;
+      carve({r1:r,r2:r,c1:c,c2:c});
+      let t=guessType(clean(cellAt(r,c).text),[]);if(t&&usedTypes().has(t))t=null;
+      addHeaderCell(r,c,t); // manual header: never re-attaches old auto-detected data
+    }
+    return null;
+  }
+  if(tool==="dt"){
+    if(!rangeHasFilled(q))return null;
+    const links={};
+    for(let c=q.c1;c<=q.c2;c++){
+      let h=null;
+      const sel=S.selHid?headerById(S.selHid):null;
+      // selected header (chosen with the pointer) wins if it is above in this column or left on this row
+      if(sel&&((sel.c===c&&sel.r<q.r1)||(q.r1===q.r2&&sel.r===q.r1&&sel.c<c)))h=sel;
+      if(!h)h=nearestHeaderAbove(c,q.r1);
+      // whole-column paints start at row 0: the header of the column lies INSIDE the range -> link to the lowest header above the data rows
+      if(!h){let best=null;for(const x of S.headers)if(x.c===c&&x.r>=q.r1&&x.r<q.r2&&(!best||x.r>best.r))best=x;h=best}
+      if(!h&&q.r1===q.r2)h=nearestHeaderLeft(q.r1,c);
+      if(h)links[c]=h.id;
+    }
+    // painting again over cells that already have exactly this role changes nothing.
+    // "already data" only counts if the link is the same AND the cells are visibly data (a dangling link = red = not painted)
+    const own=owners();let same=true;
+    for(let r=q.r1;r<=q.r2&&same;r++)for(let c=q.c1;c<=q.c2;c++){
+      if(!filled(r,c)||headerAt(r,c))continue;
+      const o=own.get(K(r,c));
+      const want=links[c]||null, have=(o&&o.kind==="dt")?(o.h?o.h.id:null):undefined;
+      if(!(o&&o.kind==="dt"&&have===want)){same=false;break}
+    }
+    if(same)return null;
+    carve(q);
+    S.blocks.push({id:S.nextBid++,kind:"dt",r1:q.r1,c1:q.c1,r2:q.r2,c2:q.c2,rel:false,links,manual:true});
+    return null;
+  }
+  if(tool==="ig"){
+    if(!rangeHasFilled(q))return null;
+    for(const h of S.headers.slice())if(h.r>=q.r1&&h.r<=q.r2&&h.c>=q.c1&&h.c<=q.c2)dropHeader(h);
+    carve(q);
+    const id=S.nextBid++;
+    S.blocks.push({id,kind:"ig",r1:q.r1,c1:q.c1,r2:q.r2,c2:q.c2,rel:false,links:{},action:"remove"});
+    return id;
+  }
+  return null;
+}
+function rangeHasFilled(q){
+  for(let r=q.r1;r<=q.r2;r++){const row=S.cells[r];if(!row)continue;for(let c=q.c1;c<=Math.min(q.c2,row.length-1);c++)if(row[c])return true}
+  return false;
+}
+// double-click on a block's corner handle: absolute <-> relative
+let FLOW=null; // {bid,dir:"down"|"up",t0}
+const FLOW_MS=400;
+function toggleRel(bid){
+  const b=S.blocks.find(x=>x.id===bid);if(!b)return;
+  const pre=snap();
+  let dir;const before=eff(b).r2;
+  if(!b.rel){
+    b.rel=true;dir="down";
+    if(b.r1<=S.tableEnd&&b.r2<S.tableEnd)carve({r1:b.r2+1,r2:S.tableEnd,c1:b.c1,c2:b.c2},b.id);
+  }else{b.rel=false;dir="up"}
+  pushHist(pre);
+  FLOW={bid:b.id,dir,lo:Math.min(before,eff(b).r2),hi:Math.max(before,eff(b).r2)};
+  renderAll();
+}
+// colour cascading down (extend) / retracting up (revert), row by row, ~300 ms
+function applyFlow(){
+  if(!FLOW)return;
+  const b=S.blocks.find(x=>x.id===FLOW.bid);
+  if(!b){FLOW=null;return}
+  const down=FLOW.dir==="down";
+  const from=FLOW.lo+1,to=FLOW.hi;
+  if(to<from&&down){FLOW=null;return}
+  const kind=b.kind==="ig"?(b.action==="keep"?"ik":"ig"):"dt";
+  const trs=[...pf$("pf-grid").querySelectorAll("tbody tr")];
+  const items=[];
+  for(const tr of trs){
+    const th=tr.querySelector("th[data-row]");
+    if(th){const r=+th.dataset.row;if(r>=from&&r<=to)items.push({tr,r})}
+    else if(tr.classList.contains("gap")){
+      const i=trs.indexOf(tr);let prev=null;
+      for(let k=i-1;k>=0;k--){const t=trs[k].querySelector("th[data-row]");if(t){prev=+t.dataset.row;break}}
+      if(prev!==null&&prev+1>=from&&prev+1<=to)items.push({tr,r:prev+1,gap:true});
+    }
+  }
+  if(!items.length){FLOW=null;return}
+  const n=items.length,step=FLOW_MS/n;
+  items.forEach((it,i)=>{
+    const idx=down?i:n-1-i;
+    for(let c=b.c1;c<=b.c2;c++){
+      const td=it.tr.querySelector(it.gap?`td[data-gc="${c}"]`:`td[data-c="${c}"]`);
+      if(!td)continue;
+      if(down)td.classList.add(kind);
+      td.style.setProperty("--fd",(idx*step)+"ms");
+      td.style.setProperty("--fu",Math.max(step*1.6,60)+"ms");
+      td.classList.add(down?"casc":"retr");
+    }
+  });
+  setTimeout(()=>{FLOW=null;renderAll()},FLOW_MS+120);
+}
+
+/* ---------------- ignore choice (tiny popover) ---------------- */
+let PEND=null; // {bid, pre, q}
+function showIgnorePopover(q){
+  const p=pf$("pf-pop");
+  p.innerHTML=`<button data-action="remove"><i class="pvs hatch"></i>Remove from output</button><button data-action="keep"><i class="pvs plain"></i>Keep as is</button>`;
+  p.hidden=false;
+  const gb=pf$("pf-scroll").getBoundingClientRect(),w=p.offsetWidth,hh=p.offsetHeight;
+  const rects=[...pf$("pf-grid").querySelectorAll("td[data-r]")].filter(t=>{const r=+t.dataset.r,c=+t.dataset.c;return r>=q.r1&&r<=q.r2&&c>=q.c1&&c<=q.c2}).map(t=>t.getBoundingClientRect()).filter(b=>b.right>gb.left+50&&b.left<gb.right&&b.bottom>gb.top+24&&b.top<gb.bottom);
+  let left=gb.left+120,top=gb.top+80;
+  if(rects.length){
+    const L=Math.min(...rects.map(b=>b.left)),R=Math.max(...rects.map(b=>b.right)),T=Math.min(...rects.map(b=>b.top)),B=Math.max(...rects.map(b=>b.bottom));
+    if((R-L)>gb.width*0.6){left=L+40;top=T-hh-10;if(top<gb.top+4)top=B+10}
+    else{left=R+14;if(left+w>gb.right-8)left=L-w-14;top=(T+B)/2-hh/2}
+  }
+  left=Math.max(gb.left+56,Math.min(left,innerWidth-w-12));top=Math.max(gb.top+4,Math.min(top,gb.bottom-hh-4));
+  p.style.left=left+"px";p.style.top=top+"px";
+}
+function cancelPending(silent){
+  if(!PEND)return;const p=PEND;PEND=null;pf$("pf-pop").hidden=true;
+  restore(p.pre);if(!silent)renderAll();
+}
+pf$("pf-pop").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-action]");if(!b||!PEND)return;
+  const p=PEND;PEND=null;pf$("pf-pop").hidden=true;
+  const blk=S.blocks.find(x=>x.id===p.bid);if(blk)blk.action=b.dataset.action;
+  pushHist(p.pre);renderAll();
+});
+window.addEventListener("mousedown",e=>{if(PEND&&!e.target.closest("#pf-pop")){cancelPending()}},true);
+
+/* ---------------- tariff zeros ---------------- */
+function zerosTarget(h){
+  if(CUR.zc[h.id]!==undefined)return CUR.zc[h.id];
+  let max=0;
+  for(const b of S.blocks){if(b.kind!=="dt"||b.links[h.c]!==h.id)continue;const q=eff(b);
+    for(let r=q.r1;r<=Math.min(q.r2,q.r1+3000);r++){const x=cellAt(r,h.c);if(x&&/^\d+$/.test(x.text.trim()))max=Math.max(max,x.text.trim().length)}}
+  return CUR.zc[h.id]=max>=10?10:8;
+}
+
+/* ---------------- rendering ---------------- */
+let CUR={own:new Map(),un:[],num:new Map(),zc:{}};
+function visibleRows(un){
+  const keep=new Set();
+  const top=Math.min(S.R,Math.max(26,S.tableStart+16));
+  for(let r=0;r<top;r++)keep.add(r);
+  for(let r=Math.max(0,S.lastContentRow-3);r<=Math.min(S.R-1,S.lastContentRow+1);r++)keep.add(r);
+  // keep rows around the unassigned cells the status link can jump to (a long unassigned column must not unfold the whole table)
+  const perCol=new Map();
+  for(const [r,c] of un){const n=perCol.get(c)||0;if(n<2){perCol.set(c,n+1);for(let k=-1;k<=1;k++)if(r+k>=0&&r+k<S.R)keep.add(r+k)}}
+  for(const h of S.headers)keep.add(h.r);
+  for(const b of S.blocks){const q=eff(b);keep.add(q.r1);keep.add(Math.min(q.r2,S.R-1));if(q.r1===q.r2){keep.add(q.r1)}}
+  if(stroke){keep.add(stroke.q.r1);keep.add(Math.min(stroke.q.r2,S.R-1))}
+  const rows=[...keep].sort((a,b)=>a-b),out=[];
+  for(let i=0;i<rows.length;i++){if(i&&rows[i]-rows[i-1]>1)out.push({gap:true});out.push(rows[i])}
+  return out;
+}
+
+// relative blocks: a small ↓ at the bottom-right of EACH column of the block, pinned to the bottom of the visible part
+function placeRelPins(){
+  const layer=pf$("pf-pins");if(!layer)return;
+  layer.innerHTML="";
+  const gsR=gs.getBoundingClientRect();
+  const viewBottom=gsR.top+gs.clientHeight, viewTop=gsR.top;
+  const headH=(pf$("pf-grid").querySelector("thead")||{offsetHeight:0}).offsetHeight;
+  const groups=new Map(); // column -> {bid, top, bottom, kind}
+  for(const b of S.blocks){if(!b.rel)continue;const q=eff(b);
+    for(let c=q.c1;c<=q.c2;c++){
+      const probe=document.querySelector(`#pf-grid td[data-c="${c}"]`);if(!probe)continue;
+      const px=probe.getBoundingClientRect();
+      const pinX=px.right-18;
+      if(pinX<gsR.left+40||pinX>gsR.left+gs.clientWidth-4)continue;
+      // vertical extent of the block in screen coords, from rendered rows
+      let top=null,bottom=null;
+      for(const td of pf$("pf-grid").querySelectorAll(`td[data-c="${c}"][data-r]`)){
+        const r=+td.dataset.r;if(r<q.r1||r>q.r2)continue;
+        const bb=td.getBoundingClientRect();
+        if(top===null||bb.top<top)top=bb.top;
+        if(bottom===null||bb.bottom>bottom)bottom=bb.bottom;
+      }
+      // folded bands that belong to the block
+      for(const g of pf$("pf-grid").querySelectorAll("tr.gap")){
+        const tds=[...pf$("pf-grid").querySelectorAll("tbody tr")];const i=tds.indexOf(g);
+        let prev=null;for(let k=i-1;k>=0;k--){const t=tds[k].querySelector("th[data-row]");if(t){prev=+t.dataset.row;break}}
+        if(prev!==null&&prev+1>=q.r1&&prev+1<=q.r2){const bb=g.getBoundingClientRect();if(bottom===null||bb.bottom>bottom)bottom=bb.bottom;if(top===null||bb.top<top)top=bb.top}
+      }
+      if(bottom===null)continue;
+      const key=b.id;
+      const prev=groups.get(key);
+      if(!prev||px.right>prev.right)groups.set(key,{bid:b.id,bottom,right:px.right,left:px.left,kind:b.kind});
+    }}
+  for(const [c,g] of groups){
+    const size=18;
+    let y=Math.min(g.bottom,viewBottom)-size-8;
+    if(y<viewTop+headH)continue;
+    const x=g.right-size+1;
+    if(x<gsR.left+40||x>gsR.left+gs.clientWidth-4)continue;
+    const el=document.createElement("span");
+    el.className="hdl rel"+(g.kind==="ig"?" ig":"");
+    el.dataset.bid=g.bid;el.textContent="↓";
+    el.title="Follows the length of the table — double-click to fix the range";
+    el.style.left=(x-gsR.left)+"px";el.style.top=(y-gsR.top)+"px";
+    layer.appendChild(el);
+  }
+}
+
+function renderGrid(){
+  const own=CUR.own,num=CUR.num,fresh=S.fresh;
+  const rows=visibleRows(CUR.un);
+  // handle position per block: bottom-right cell (skipped when the block already reaches the end of the sheet)
+  const handles=new Map(),rowHandles=new Map();
+  for(const b of S.blocks){const q=eff(b);
+    if(b.rel)continue; // relative blocks: pinned arrow drawn by placeRelPins()
+    if(q.r2>=S.R-1)continue;
+    const html=`<span class="hdl ${b.kind==="ig"?"ig":""} ${b.rel?"rel":""}" data-bid="${b.id}" title="${b.rel?"Follows the length of the table — double-click to fix the range":"Double-click to extend to the last row of the table"}">${b.rel?"↓":""}</span>`;
+    handles.set(K(q.r2,q.c2),(handles.get(K(q.r2,q.c2))||"")+html);
+    if(q.c1===0&&q.c2===S.C-1)rowHandles.set(q.r2,html);
+  }
+  let h="<colgroup><col style='width:46px'>"+S.widths.map(w=>`<col style='width:${w}px'>`).join("")+"</colgroup><thead><tr><th class='corner'></th>";
+  for(let c=0;c<S.C;c++)h+=`<th data-col="${c}">${colL(c)}</th>`;
+  h+="</tr></thead><tbody>";
+  for(const r of rows){
+    if(typeof r==="object"){
+      const gi=rows.indexOf(r),g1=rows[gi-1],g2=rows[gi+1];
+      h+=`<tr class="gap"><th>⋮</th>`;
+      for(let c=0;c<S.C;c++){
+        let st="";
+        for(const b of S.blocks){const q=eff(b);
+          if(c>=q.c1&&c<=q.c2&&q.r1<=g2-1&&q.r2>=g1+1){
+            if(b.kind==="ig")st=b.action==="keep"?"ik":"ig";
+            else if(b.links[c]&&headerById(b.links[c]))st="dt";
+          }}
+        h+=`<td class="${st}" data-gc="${c}"></td>`}
+      h+=`</tr>`;continue}
+    h+=`<tr><th data-row="${r}">${r+1}${rowHandles.get(r)||""}</th>`;
+    for(let c=0;c<S.C;c++){
+      const x=cellAt(r,c),k=K(r,c),o=own.get(k);const cls=[];let inner=x?esc(x.text):"";
+      if(x&&x.t==="n")cls.push("num");
+      if(o){
+        if(o.kind==="hd"){cls.push("hd");inner+=`<span class="bdg">${num.get(o.h.id)}</span>`}
+        else if(o.kind==="dt"){if(o.h){cls.push("dt");inner+=`<span class="bdg d">${num.get(o.h.id)}</span>`}else if(x){cls.push("un");if(o.b.manual)cls.push("dt")}}
+        else cls.push(o.kind);
+      }else if(x)cls.push("un");
+      if(fresh.has(k))cls.push("fresh");
+      h+=`<td data-r="${r}" data-c="${c}" class="${cls.join(" ")}">${inner}${handles.get(k)||""}</td>`;
+    }
+    h+="</tr>";
+  }
+  pf$("pf-grid").innerHTML=h+"</tbody>";
+  pf$("pf-grid").style.width=(46+S.widths.reduce((a,b)=>a+b,0))+"px";
+  applyFlow();
+  placeRelPins();
+}
+function paintTool(){return S&&S.tool!=="ptr"}
+function applyCursor(){
+  const bc=pf$("pf-cursor");
+  pf$("pf-grid").classList.toggle("paint",!!paintTool());
+  if(paintTool()){if(bc.dataset.tool!==S.tool){bc.innerHTML=toolSVG(S.tool,32);bc.dataset.tool=S.tool}}else bc.hidden=true;
+}
+// the pencil cursor only shows over paintable cells and row/column headers (never over scrollbars, toolbar, panels…)
+function overPaintable(x,y){
+  const el=document.elementFromPoint(x,y);if(!el||!el.closest)return false;
+  if(el.closest("#pf-pop,.hdl"))return false;
+  return !!el.closest("#pf-grid td[data-r],#pf-grid th[data-row],#pf-grid th[data-col],#pf-grid tr.gap td");
+}
+function moveCursor(x,y,inside){
+  const bc=pf$("pf-cursor");bc.hidden=!(paintTool()&&inside);
+  const tip=(bc.dataset.tool==="er")?[6,26]:[3.5,28.5]; // pencil tip / eraser corner = hot spot
+  bc.style.transform=`translate(${x-tip[0]}px,${y-tip[1]}px)`;
+}
+function renderPalette(){
+  for(const b of document.querySelectorAll("#pf-palette .tool"))b.classList.toggle("on",b.dataset.tool===S.tool);
+  pf$("pf-undo").disabled=!S.hist.length;pf$("pf-redo").disabled=!S.fut.length;
+}
+function renderStatus(){
+  const n=CUR.un.length,el=pf$("pf-status");
+  el.classList.toggle("blocked",n>0);
+  pf$("pf-stxt").innerHTML=n>0?`<span class="sl" id="pf-status-link">${n} cell${n===1?"":"s"} not assigned</span>`:"";
+  pf$("pf-stxt").style.display=n>0?"":"none";
+  const tariff=S.headers.some(h=>h.type==="Tariff number");
+  const ok=n===0&&!PEND&&tariff;pf$("pf-down").disabled=!ok;pf$("pf-save").disabled=!ok;
+  if(n===0&&!tariff){pf$("pf-stxt").innerHTML="Tariff number is required";pf$("pf-stxt").style.display="";el.classList.add("blocked")}
+}
+function renderPanel(){
+  const p=pf$("pf-panel"),sh=S.openHid?headerById(S.openHid):null;
+  p.hidden=!sh;if(!sh)return;
+  const used=usedTypes(sh),n=CUR.num.get(sh.id);
+  p.innerHTML=`<div class="in"><h3><span class="bdg">${n}</span>${esc(sh.label)}</h3>
+    <div class="fld"><label class="t">Type</label><select id="pType">${TYPES.map(t=>{const u=t!=="Other"&&used.has(t);return `<option value="${t}" ${t===sh.type?"selected":""} ${u?"disabled":""}>${t}${u?" — already used":""}</option>`}).join("")}</select></div>
+    <div class="fld"><label class="t">Source</label>
+      <label class="radio"><input type="radio" name="src" value="client" ${sh.source==="client"?"checked":""}> From client file</label>
+      <label class="radio"><input type="radio" name="src" value="fixed" ${sh.source==="fixed"?"checked":""}> Fixed value</label>
+      ${sh.source==="fixed"?`<input type="text" id="pFixed" value="${esc(sh.fixedValue)}" style="margin:2px 0 4px 24px;width:calc(100% - 24px)">`:""}
+      <label class="radio"><input type="radio" name="src" value="ask" ${sh.source==="ask"?"checked":""}> Ask at conversion</label></div>
+    ${sh.type==="Tariff number"?`<div class="fld"><label class="radio"><input type="checkbox" id="pZeros" ${sh.zeros!==false?"checked":""}> Restore missing leading zeros (${zerosTarget(sh)} digits)</label></div>`:""}
+  </div>`;
+}
+function computeFresh(){
+  S.fresh=new Set();
+  if(!stroke)return;
+  const q=stroke.q;if((q.r2-q.r1+1)*(q.c2-q.c1+1)>4000)return;
+  for(let r=q.r1;r<=q.r2;r++)for(let c=q.c1;c<=q.c2;c++){
+    const k=K(r,c);if(stroke.shown.has(k))continue;
+    const sig=o=>o?o.kind+(o.h?o.h.id:"")+(o.b?o.b.action||"":""):"";
+    if(sig(stroke.preOwn.get(k))!==sig(CUR.own.get(k))){S.fresh.add(k);stroke.shown.add(k)}
+  }
+}
+function renderAll(){
+  CUR.zc={};CUR.own=owners();CUR.un=computeUnassigned(CUR.own);CUR.num=numberHeaders();
+  computeFresh();
+  renderPalette();renderGrid();renderPanel();renderStatus();applyCursor();
+}
+
+/* ---------------- output ---------------- */
+function transform(h,x){
+  if(h.source==="ask")return "⟨ask⟩";
+  if(h.source==="fixed")return h.fixedValue;
+  if(!x)return "";
+  const v=x.v;
+  if(h.type==="Tariff number"&&h.zeros!==false){const s=String(v).trim(),t=zerosTarget(h);if(/^\d+$/.test(s)&&s.length<t)return s.padStart(t,"0")}
+  if(NUMERIC_TYPES.includes(h.type)&&typeof v==="string"&&/^-?\d+(\.\d+)?$/.test(v.trim()))return Number(v);
+  return v;
+}
+function buildOutput(maxData){
+  const own=CUR.own,rmRows=new Set(),rmCols=new Set();
+  for(const b of S.blocks){if(b.kind!=="ig"||b.action!=="remove")continue;const q=eff(b);
+    if(q.c1===0&&q.c2>=S.C-1)for(let r=q.r1;r<=q.r2;r++)rmRows.add(r);
+    if(q.r1===0&&q.r2>=S.R-1)for(let c=q.c1;c<=q.c2;c++)rmCols.add(c);}
+  const out=[],start=S.tableStart,end=S.tableEnd;
+  for(let r=0;r<=S.lastContentRow;r++){
+    if(rmRows.has(r))continue;
+    if(start>=0&&r>=start&&r<=end&&maxData&&r-start>=maxData)continue;
+    const row=[];let oc=0;
+    for(let c=0;c<S.C;c++){
+      if(rmCols.has(c))continue;
+      const x=cellAt(r,c),o=own.get(K(r,c));let v;
+      if(o&&o.kind==="ig")v="";
+      else if(o&&o.kind==="dt"&&o.h)v=transform(o.h,x);
+      else v=x?x.v:"";
+      row[oc++]=v;
+    }
+    out.push(row);
+  }
+  return out;
+}
+function downloadTest(){
+  const ws=XLSX.utils.aoa_to_sheet(buildOutput(20).map(r=>r.map(v=>v===""?null:v)));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,S.sheetName.slice(0,31));
+  XLSX.writeFile(wb,"test-output.xlsx");
+}
+function profileJSON(){
+  const num=CUR.num;
+  const headers=S.headers.slice().sort((a,b)=>a.r-b.r||a.c-b.c).map(h=>({n:num.get(h.id),headerCell:A(h.r,h.c),header:h.label,type:h.type,source:h.source,
+    fixedValue:h.source==="fixed"?h.fixedValue:undefined,
+    restoreLeadingZeros:h.type==="Tariff number"?(h.zeros!==false?zerosTarget(h):false):undefined}));
+  const range=b=>{const q=eff(b);const end=(b.rel&&b.r1<=S.tableEnd)?"last row of the table":A(q.r2,q.c2).replace(/^[A-Z]+/,"");
+    if(!(b.rel&&b.r1<=S.tableEnd)&&q.r1===q.r2&&q.c1===q.c2)return A(q.r1,q.c1);return A(b.r1,b.c1)+":"+colL(b.c2)+((b.rel&&b.r1<=S.tableEnd)?" → last row of the table":String(q.r2+1))};
+  const mode=b=>b.rel?(b.r1<=S.tableEnd?"relative (follows the length of the table)":"relative (follows the end of the table)"):"absolute";
+  const blocks=S.blocks.slice().sort((a,b)=>a.r1-b.r1||a.c1-b.c1);
+  return {template:{file:S.name,sheet:S.sheetName,rows:S.R,columns:S.C},headers,
+    data:blocks.filter(b=>b.kind==="dt").map(b=>({range:range(b),mode:mode(b),linkedHeaders:Object.fromEntries(Object.entries(b.links).map(([c,hid])=>[colL(+c),num.get(hid)||null]))})),
+    ignored:blocks.filter(b=>b.kind==="ig").map(b=>({range:range(b),mode:mode(b),output:b.action==="keep"?"Keep as is":"Remove from output"}))};
+}
+
+/* ---------------- mouse ---------------- */
+let stroke=null; // {tool,pre,preOwn,a,b,q,shown,igId,erase}
+const gs=pf$("pf-scroll");
+let anchor=null; // last cell a stroke started on (for shift-click)
+// where is the pointer, in grid terms? Works outside the grid too (clamped to the visible cells) and over the folded band.
+function locate(x,y){
+  const el=document.elementFromPoint(x,y);
+  const inGrid=el&&el.closest&&el.closest("#pf-grid");
+  if(inGrid){
+    if(el.closest(".hdl"))return null;
+    const td=el.closest("td[data-r]");if(td)return{r:+td.dataset.r,c:+td.dataset.c,kind:"cell"};
+    const thr=el.closest("th[data-row]");if(thr)return{r:+thr.dataset.row,c:null,kind:"row"};
+    const thc=el.closest("th[data-col]");if(thc)return{r:null,c:+thc.dataset.col,kind:"col"};
+    const gap=el.closest("tr.gap");
+    if(gap){
+      const trs=[...pf$("pf-grid").querySelectorAll("tbody tr")];const i=trs.indexOf(gap);
+      let prev=null;for(let k=i-1;k>=0;k--){const t=trs[k].querySelector("th[data-row]");if(t){prev=+t.dataset.row;break}}
+      const gtd=el.closest("td[data-gc]");
+      return{r:prev,c:gtd?+gtd.dataset.gc:null,kind:gtd?"cell":"row",gap:true};
+    }
+  }
+  return clampToGrid(x,y);
+}
+function clampToGrid(x,y){
+  // pointer outside the cells (scrollbars, margins, outside the window): use the nearest visible cell
+  const g=gs.getBoundingClientRect();
+  const tds=[...pf$("pf-grid").querySelectorAll("td[data-r]")];if(!tds.length)return null;
+  const cx=Math.min(Math.max(x,g.left+2),g.left+gs.clientWidth-2),cy=Math.min(Math.max(y,g.top+2),g.top+gs.clientHeight-2);
+  const el=document.elementFromPoint(cx,cy);
+  const td=el&&el.closest&&el.closest("td[data-r]");
+  if(td)return{r:+td.dataset.r,c:+td.dataset.c,kind:"cell"};
+  // header bands: pick row/col by position
+  let best=null,bd=1e9;
+  for(const t of tds){const b=t.getBoundingClientRect();const dx=cx<b.left?b.left-cx:cx>b.right?cx-b.right:0,dy=cy<b.top?b.top-cy:cy>b.bottom?cy-b.bottom:0;const d=dx+dy;if(d<bd){bd=d;best=t}}
+  return best?{r:+best.dataset.r,c:+best.dataset.c,kind:"cell"}:null;
+}
+function strokeRect(st){
+  let r1=st.a[0],r2=st.b[0],c1=st.a[1],c2=st.b[1];
+  if(st.mode==="rows"){c1=0;c2=S.C-1}
+  if(st.mode==="cols"){r1=0;r2=S.R-1}
+  return{r1:Math.min(r1,r2),r2:Math.max(r1,r2),c1:Math.min(c1,c2),c2:Math.max(c1,c2)};
+}
+function liveStroke(){
+  restore(stroke.pre);
+  stroke.q=strokeRect(stroke);
+  stroke.igId=applyRect(stroke.tool,stroke.q);
+  renderAll();
+}
+function beginStroke(tool,mode,r,c){
+  stroke={tool,mode,pre:snap(),preOwn:CUR.own,a:[r,c],b:[r,c],q:null,shown:new Set(),igId:null,moved:false};
+  liveStroke();
+}
+function startStroke(tool,r,c){beginStroke(tool,"cells",r,c)}
+function finishStroke(){
+  const st=stroke;stroke=null;
+  if(st.tool==="ig"&&st.igId){
+    PEND={bid:st.igId,pre:st.pre,q:st.q};
+    renderAll();showIgnorePopover(st.q);return;
+  }
+  if(snap()!==st.pre)pushHist(st.pre);
+  S.fresh=new Set();renderAll();
+}
+function updateStrokeFrom(x,y){
+  const p=locate(x,y);if(!p)return;
+  const nb=[p.r===null?stroke.b[0]:p.r,p.c===null?stroke.b[1]:p.c];
+  if(stroke.mode==="rows"&&p.r===null)return;
+  if(stroke.mode==="cols"&&p.c===null)return;
+  if(nb[0]!==stroke.b[0]||nb[1]!==stroke.b[1]){stroke.b=nb;stroke.moved=true;liveStroke()}
+}
+gs.addEventListener("contextmenu",e=>e.preventDefault());
+gs.addEventListener("mousedown",e=>{
+  if(!S)return;
+  if(e.target.closest(".hdl")){e.stopPropagation();e.preventDefault();return}
+  // scrollbar? the scrollbar lies outside the client area of the scroll container
+  const gb=gs.getBoundingClientRect();
+  if(e.clientX>gb.left+gs.clientWidth||e.clientY>gb.top+gs.clientHeight)return;
+  const erase=e.button===2||(e.button===0&&e.altKey);
+  if(e.button!==0&&e.button!==2)return;
+  const tool=erase?"er":S.tool;
+  const th=e.target.closest("th[data-row],th[data-col]");
+  if(th){
+    e.preventDefault();
+    if(tool==="ptr")return;
+    if(th.dataset.row!==undefined)beginStroke(tool,"rows",+th.dataset.row,0);
+    else{if(tool==="hd")return;beginStroke(tool,"cols",0,+th.dataset.col)}
+    return;
+  }
+  const td=e.target.closest("td[data-r]");if(!td)return;
+  const r=+td.dataset.r,c=+td.dataset.c;
+  e.preventDefault();
+  if(tool==="ptr"){const h=headerAt(r,c);S.openHid=h?h.id:null;if(h)S.selHid=h.id;renderAll();return}
+  if(erase){const bc=pf$("pf-cursor");bc.innerHTML=toolSVG("er",32);bc.dataset.tool="er"}
+  if(e.shiftKey&&anchor&&!erase){
+    // shift-click: rectangle from the last stroke's start cell to this cell, one step
+    beginStroke(tool,"cells",anchor[0],anchor[1]);stroke.b=[r,c];liveStroke();finishStroke();return;
+  }
+  anchor=[r,c];
+  startStroke(tool,r,c);
+});
+pf$("pf-pins").addEventListener("dblclick",e=>{const h=e.target.closest(".hdl");if(!h)return;e.preventDefault();toggleRel(+h.dataset.bid)});
+gs.addEventListener("scroll",()=>{if(S)placeRelPins()});
+gs.addEventListener("dblclick",e=>{
+  const h=e.target.closest(".hdl");if(!h)return;e.preventDefault();toggleRel(+h.dataset.bid);
+});
+let lastX=0,lastY=0,hoverEl=null;
+window.addEventListener("mousemove",e=>{
+  lastX=e.clientX;lastY=e.clientY;
+  moveCursor(e.clientX,e.clientY,overPaintable(e.clientX,e.clientY));
+  if(stroke){updateStrokeFrom(e.clientX,e.clientY);armScroll()}
+  else hoverPreview(e);
+});
+let scrollTick=0;
+function armScroll(){
+  if(scrollTick)return;
+  scrollTick=setTimeout(()=>{
+    scrollTick=0;
+    if(!stroke)return;
+    const b=gs.getBoundingClientRect();let dx=0,dy=0;
+    const R=b.left+gs.clientWidth,B=b.top+gs.clientHeight;
+    if(lastX>R-40)dx=28;else if(lastX<b.left+80&&lastX>b.left-600)dx=-28;
+    if(lastY>B-40)dy=28;else if(lastY<b.top+50&&lastY>b.top-600)dy=-28;
+    if(dx||dy){gs.scrollLeft+=dx;gs.scrollTop+=dy;updateStrokeFrom(lastX,lastY)}
+    armScroll();
+  },50);
+}
+window.addEventListener("mouseup",e=>{
+  if(!stroke)return;
+  updateStrokeFrom(e.clientX,e.clientY);
+  finishStroke();
+  const bc=pf$("pf-cursor");if(bc.dataset.tool!==S.tool){bc.dataset.tool="";applyCursor()}
+});
+function hoverPreview(e){
+  if(hoverEl){hoverEl.classList.remove("pv-hd","pv-dt","pv-ig","pv-er");hoverEl=null}
+  if(!S||!paintTool()||PEND)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY);if(!el||!el.closest)return;
+  const t=el.closest("td[data-r],th[data-row],th[data-col]");if(!t||!pf$("pf-grid").contains(t))return;
+  t.classList.add("pv-"+(e.altKey?"er":S.tool));hoverEl=t;
+}
+gs.addEventListener("mouseleave",()=>{if(hoverEl){hoverEl.classList.remove("pv-hd","pv-dt","pv-ig","pv-er");hoverEl=null}});
+document.addEventListener("mouseleave",()=>{pf$("pf-cursor").hidden=true});
+
+/* ---------------- toolbar & keys ---------------- */
+pf$("pf-palette").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-tool]");if(!b)return;
+  cancelPending();S.tool=b.dataset.tool;if(S.tool!=="ptr")S.openHid=null;renderAll();
+});
+pf$("pf-close").onclick=()=>{cancelPending();S.tool="ptr";renderAll()};
+document.addEventListener("keydown",e=>{
+  if(!S||pf$("pf-editor").hidden)return;
+  const typing=document.activeElement&&document.activeElement.tagName==="INPUT";
+  if(e.key==="Escape"){if(PEND){cancelPending();return}S.tool="ptr";S.openHid=null;renderAll()}
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key==="z"&&!typing){e.preventDefault();undo()}
+  if((e.ctrlKey||e.metaKey)&&(e.key==="y"||(e.shiftKey&&e.key.toLowerCase()==="z"))&&!typing){e.preventDefault();redo()}
+});
+pf$("pf-undo").onclick=undo;pf$("pf-redo").onclick=redo;
+pf$("pf-down").onclick=downloadTest;
+pf$("pf-save").onclick=openSave;
+pf$("pf-dlg-close").onclick=()=>pf$("pf-dlg").close();
+pf$("pf-dlg-ok").onclick=confirmSave;
+pf$("pf-status").addEventListener("click",e=>{
+  if(!e.target.closest("#pf-status-link")||!CUR.un.length)return;
+  const i=(S.jumpIdx||0)%CUR.un.length;S.jumpIdx=i+1;
+  const [r,c]=CUR.un[i];
+  const td=document.querySelector(`td[data-r="${r}"][data-c="${c}"]`);if(td){td.scrollIntoView({block:"center",inline:"center"});td.classList.add("fresh")}
+});
+pf$("pf-panel").addEventListener("change",e=>{
+  const sh=S.openHid?headerById(S.openHid):null;if(!sh)return;
+  if(e.target.id==="pZeros"){pushHist();sh.zeros=e.target.checked;return}
+  if(e.target.id==="pType"){pushHist();sh.type=e.target.value;renderAll()}
+  else if(e.target.name==="src"){pushHist();sh.source=e.target.value;renderAll()}
+});
+pf$("pf-panel").addEventListener("input",e=>{const sh=S.openHid?headerById(S.openHid):null;if(sh&&e.target.id==="pFixed")sh.fixedValue=e.target.value});
+pf$("pf-other").onclick=()=>{pf$("pf-editor").hidden=true;pf$("pf-landing").hidden=false;pf$("pf-file").value=""};
+pf$("pf-back").onclick=()=>closeFormatBuilder();
+pf$("pf-file").onchange=e=>{if(e.target.files[0])loadFile(e.target.files[0])};
+function formatOpen(){const ph=document.getElementById("ph-format");return !!(ph&&ph.classList.contains("active"))}
+["dragenter","dragover"].forEach(ev=>window.addEventListener(ev,e=>{if(!formatOpen())return;e.preventDefault();if(!pf$("pf-landing").hidden)pf$("pf-drop").classList.add("over")}));
+["dragleave","drop"].forEach(ev=>window.addEventListener(ev,e=>{if(!formatOpen())return;e.preventDefault();pf$("pf-drop").classList.remove("over")}));
+window.addEventListener("drop",e=>{if(!formatOpen())return;const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)loadFile(f)});
+function savedLayout(name){
+  try{
+    const list=loadOutputFormats();
+    const hit=list.find(p=>p.layout&&p.layout.file===name);
+    return hit?hit.layout:null;
+  }catch(e){return null}
+}
+const PF_TYPE={};
+OF_FIELD_TYPES.forEach(t=>{PF_TYPE[t.label]=t.id});
+function pfToEngine(profileName){
+  const columns=[];
+  for(const h of S.headers.slice().sort((a,b)=>a.r-b.r||a.c-b.c)){
+    let dataCol=h.c,r2=h.r,rel=false;
+    for(const b of S.blocks){
+      if(b.kind!=="dt")continue;
+      for(let c=b.c1;c<=b.c2;c++){
+        if(b.links[c]!==h.id)continue;
+        const q=eff(b);
+        dataCol=c;r2=Math.max(r2,q.r2);if(b.rel)rel=true;
+      }
+    }
+    const typeId=PF_TYPE[h.type]||"metier-other";
+    const options={};
+    if(typeId==="metier-tarifnr"){options.restoreLeadingZeros=h.zeros!==false;options.padTo=h.zeros!==false?zerosTarget(h):0}
+    columns.push({
+      col:colL(dataCol),
+      startRow:h.r+1,
+      end:rel?{mode:"last"}:{mode:"fixed",row:Math.max(h.r,r2)+1},
+      header:h.label,
+      source:h.source==="fixed"?{kind:"fixed",value:h.fixedValue}:h.source==="ask"?{kind:"ask"}:{kind:"client"},
+      type:typeId,
+      options:options
+    });
+  }
+  return {
+    name:profileName,format:"xlsx",csvSeparator:";",encoding:"windows-1252",fixedRows:[],columns:columns,
+    layout:{file:S.name,sheet:S.sheetName,headers:S.headers,blocks:S.blocks,nextId:S.nextId,nextBid:S.nextBid,tableStart:S.tableStart,tableEnd:S.tableEnd,headerRow:S.headerRow}
+  };
+}
+function openSave(){
+  const err=pf$("pf-dlg-err");err.textContent="";
+  const input=pf$("pf-name");
+  if(!input.value)input.value=String(S.name||"profile").replace(/\.[^.]+$/,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"").toUpperCase()||"PROFILE";
+  pf$("pf-dlg").showModal();
+}
+function confirmSave(){
+  const err=pf$("pf-dlg-err");
+  const name=pf$("pf-name").value.trim();
+  if(!name){err.textContent="A profile needs a name.";return}
+  const saved=saveOutputFormat(pfToEngine(name));
+  if(!saved.ok){err.textContent=saved.errors[0]||"This profile cannot be saved.";return}
+  pf$("pf-dlg").close();
+}
+function openFormatBuilder(){
+  document.body.classList.add("format-mode");
+  showPhase("format");
+}
+function closeFormatBuilder(){
+  document.body.classList.remove("format-mode");
+  showPhase("country");
+}
+window.pfPaint={
+  guessType:guessType,
+  loadWorkbook:loadWorkbook,
+  buildOutput:buildOutput,
+  toEngine:pfToEngine,
+  unassigned:()=>CUR.un.length,
+  state:()=>S
+};
+window.openFormatBuilder=openFormatBuilder;
+window.closeFormatBuilder=closeFormatBuilder;
+initIcons();
+})();
+
 // ── data-action dispatcher ────────────────────────────────────────────────────
 // Single delegated click listener — replaces all inline onclick= attributes.
 // To wire a new action: add an entry here and use data-action="key" in HTML.
@@ -5761,6 +6774,7 @@ function importOutputFormat(json) {
     'skip-betrieblicheid':   () => submitBetrieblicheID(true),
     'clear-url':             () => clearProfileUrl(),
     'toggle-country':        () => toggleCountryDropdown(),
+    'open-format-builder':   () => openFormatBuilder(),
   };
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-action]');

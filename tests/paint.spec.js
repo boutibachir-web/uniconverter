@@ -1,0 +1,161 @@
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const XLSX = require('xlsx');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const shots = path.join(root, 'test-results', 'screenshots');
+
+async function useLocalLibraries(page) {
+  const xlsxPath = require.resolve('xlsx/dist/xlsx.full.min.js');
+  const excelPath = require.resolve('exceljs/dist/exceljs.min.js');
+  await page.route('https://cdnjs.cloudflare.com/**', async route => {
+    const url = route.request().url();
+    if (url.includes('/xlsx/')) {
+      await route.fulfill({ path: xlsxPath, contentType: 'application/javascript' });
+      return;
+    }
+    if (url.includes('/exceljs/')) {
+      await route.fulfill({ path: excelPath, contentType: 'application/javascript' });
+      return;
+    }
+    await route.abort();
+  });
+  await page.route('https://raw.githubusercontent.com/**', route => route.abort());
+}
+
+function mid(box) {
+  return { x: box.x + box.width / 2, y: box.y + Math.min(12, box.height / 2) };
+}
+
+async function box(locator) {
+  const value = await locator.boundingBox();
+  if (!value) throw new Error('no box');
+  return value;
+}
+
+async function tool(page, name) {
+  await page.locator(`#pf-palette [data-tool="${name}"]`).click();
+}
+
+async function stroke(page, from, to) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  if (to) await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+async function paintFile(page, file, shot, tariffLabel) {
+  await page.locator('#create-output-profile').click();
+  await expect(page.locator('#ph-format')).toHaveClass(/active/);
+  await page.setInputFiles('#pf-file', file);
+  await expect(page.locator('#pf-editor')).toBeVisible();
+  await expect(page.locator('#pf-grid td.hd', { hasText: tariffLabel })).toBeVisible();
+  await expect(page.locator('#pf-grid td.dt').first()).toBeVisible();
+  await expect(page.locator('#pf-grid', { hasText: 'Shipment' })).toBeVisible();
+  const startN = (await page.locator('#pf-stxt').innerText()).trim();
+  await page.screenshot({ path: path.join(shots, shot + '-detected.png') });
+
+  const header = page.locator('#pf-grid td.hd', { hasText: 'VOC' });
+  await tool(page, 'er');
+  await stroke(page, mid(await box(header)));
+  await expect(page.locator('#pf-grid td.hd', { hasText: 'VOC' })).toHaveCount(0);
+  await page.screenshot({ path: path.join(shots, shot + '-erased.png') });
+
+  await tool(page, 'hd');
+  const again = page.locator('#pf-grid td', { hasText: /^VOC/ }).first();
+  await stroke(page, mid(await box(again)));
+  await expect(page.locator('#pf-grid td.hd', { hasText: 'VOC' })).toBeVisible();
+  await tool(page, 'dt');
+  const under = page.locator('#pf-grid td[data-r="4"][data-c="2"]');
+  const under2 = page.locator('#pf-grid td[data-r="6"][data-c="3"]');
+  await stroke(page, mid(await box(under)), mid(await box(under2)));
+  await page.keyboard.down('Shift');
+  await page.mouse.click(mid(await box(page.locator('#pf-grid td[data-r="8"][data-c="4"]'))).x, mid(await box(page.locator('#pf-grid td[data-r="8"][data-c="4"]'))).y);
+  await page.keyboard.up('Shift');
+  await stroke(page, mid(await box(page.locator('#pf-grid th[data-row="10"]'))));
+  await stroke(page, mid(await box(page.locator('#pf-grid th[data-col="5"]'))));
+  await page.locator('#pf-undo').click();
+  await page.locator('#pf-undo').click();
+
+  const pin = page.locator('#pf-pins .hdl').first();
+  await pin.dblclick();
+  const handle = page.locator('#pf-grid .hdl').first();
+  await handle.scrollIntoViewIfNeeded();
+  await expect(handle).toBeVisible();
+  await handle.dblclick();
+  await expect(page.locator('#pf-pins .hdl').first()).toBeVisible();
+  for (let i = 0; i < 12; i++) {
+    const text = (await page.locator('#pf-stxt').innerText()).trim();
+    if (text === startN) break;
+    await page.locator('#pf-undo').click();
+  }
+
+  await tool(page, 'ig');
+  await page.locator('#pf-status-link').click();
+  const loose = page.locator('#pf-grid td.un').first();
+  await expect(loose).toBeVisible();
+  await stroke(page, mid(await box(loose)));
+  await page.locator('#pf-pop button', { hasText: 'Keep as is' }).click();
+  await page.screenshot({ path: path.join(shots, shot + '-keep.png') });
+  await page.locator('#pf-undo').click();
+
+  for (let i = 0; i < 6 && await page.locator('#pf-status-link').count(); i++) {
+    await page.locator('#pf-status-link').click();
+    const cell = page.locator('#pf-grid td.un').first();
+    const row = await cell.getAttribute('data-r');
+    await tool(page, 'ig');
+    await stroke(page, mid(await box(page.locator(`#pf-grid th[data-row="${row}"]`))));
+    await page.locator('#pf-pop button', { hasText: 'Remove from output' }).click();
+  }
+  await expect(page.locator('#pf-save')).toBeEnabled();
+
+  await tool(page, 'ptr');
+  await page.locator('#pf-grid td.hd', { hasText: tariffLabel }).click();
+  await expect(page.locator('#pType')).toBeVisible();
+  await page.locator('#pType').selectOption('Other');
+  await expect(page.locator('#pf-save')).toBeDisabled();
+  await page.locator('#pType').selectOption('Tariff number');
+  await expect(page.locator('#pf-save')).toBeEnabled();
+  await page.screenshot({ path: path.join(shots, shot + '-ready.png') });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#pf-down').click();
+  const download = await downloadPromise;
+  const saved = path.join(root, 'test-results', shot + '-test.xlsx');
+  await download.saveAs(saved);
+  const book = XLSX.readFile(saved);
+  const grid = XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { header: 1, raw: false, defval: '' });
+  const flat = grid.flat().map(String);
+  expect(flat.some(cell => cell === '17049041' || cell === '07122000' || /^\d{8,10}$/.test(cell))).toBe(true);
+  expect(flat.some(cell => cell.length > 10 && /^\d+$/.test(cell))).toBe(false);
+
+  await page.locator('#pf-save').click();
+  await page.locator('#pf-name').fill(shot.toUpperCase());
+  await page.locator('#pf-dlg-ok').click();
+  await expect(page.locator('#pf-dlg')).toBeHidden();
+  await page.reload();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ld_output_formats_v1') || '[]'));
+  expect(stored.some(item => item.name === shot.toUpperCase() && item.columns.some(col => col.type === 'metier-tarifnr'))).toBe(true);
+}
+
+test('paint the real xlsx template with the mouse', async ({ page }) => {
+  test.setTimeout(180000);
+  fs.mkdirSync(shots, { recursive: true });
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await paintFile(page, path.join(root, 'tests/fixtures/post-livraison.xlsx'), 'paint-xlsx', 'Customs Code CH');
+});
+
+test('paint the real csv template with the mouse', async ({ page }) => {
+  test.setTimeout(180000);
+  fs.mkdirSync(shots, { recursive: true });
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await paintFile(page, path.join(root, 'tests/fixtures/post-livraison.csv'), 'paint-csv', 'Customes code CH');
+});
