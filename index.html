@@ -5653,30 +5653,106 @@ function ofApplyOther(raw) {
   return { value: raw, error: null };
 }
 
+function ofStripAccents(value) {
+  return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function ofPaintDate(value, format) {
+  const s = String(value == null ? '' : value);
+  let day, month, year, match;
+  if ((match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(s))) { day = match[1]; month = match[2]; year = match[3]; }
+  else if ((match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s))) { year = match[1]; month = match[2]; day = match[3]; }
+  else if ((match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s))) { day = match[1]; month = match[2]; year = match[3]; }
+  else return s;
+  if (format === 'YYYY-MM-DD') return year + '-' + month + '-' + day;
+  if (format === 'DD/MM/YYYY') return day + '/' + month + '/' + year;
+  return day + '.' + month + '.' + year;
+}
+function ofPaintShape(typeId, result, paint) {
+  if (typeId === 'metier-tarifnr') return { value: result.value == null ? '' : String(result.value), error: result.error };
+  let value = result.value;
+  if (paint.outFormat === 'number') {
+    const n = typeof value === 'number' ? value : Number(String(value).replace(/\s/g, '').replace(',', '.'));
+    const d = Math.max(0, Math.min(6, Number(paint.decimals) || 0));
+    value = Number.isFinite(n) ? (Math.round(n * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d) : String(value);
+  } else if (paint.outFormat === 'date') {
+    value = ofPaintDate(value, paint.dateFormat || 'DD.MM.YYYY');
+  } else {
+    value = value == null ? '' : String(value);
+    if (paint.strip) value = ofStripAccents(value);
+    if (paint.upper) value = value.toUpperCase();
+    if (paint.zeros && /^\d+$/.test(value)) {
+      const width = Number(paint.padTo) === 10 ? 10 : 8;
+      if (value.length < width) value = value.padStart(width, '0');
+    }
+  }
+  return { value: value, error: result.error };
+}
 function applyOutputField(typeId, raw, options, context) {
   const opts = Object.assign({}, ofDefaultOptions(typeId), options || {});
+  const ctx = context || {};
+  let source = raw;
+  if (opts.paint) {
+    if (opts.paint.firstRow && (ctx.rowIndex || 0) > 0) return { value: '', error: null };
+    const empty = raw == null || String(raw).trim() === '';
+    if (empty) {
+      if (opts.paint.empty === 'default') source = opts.paint.emptyValue == null ? '' : opts.paint.emptyValue;
+      else if (opts.paint.empty === 'autonumber') return { value: String((ctx.rowIndex || 0) + 1), error: null };
+      else return { value: '', error: null };
+    } else if (Array.isArray(opts.paint.map)) {
+      const hit = opts.paint.map.find(pair => pair && String(pair.from) === String(raw).trim());
+      if (hit) return ofPaintShape(typeId, { value: hit.to, error: null }, opts.paint);
+    }
+  }
+  let result;
   switch (typeId) {
-    case 'metier-tarifnr': return ofApplyTariff(raw, opts);
-    case 'metier-preference': return ofApplyPreference(raw, opts, context || {});
-    case 'metier-origins': return ofApplyOrigin(raw);
-    case 'metier-goods': return ofApplyGoods(raw);
+    case 'metier-tarifnr': result = ofApplyTariff(source, opts); break;
+    case 'metier-preference': result = ofApplyPreference(source, opts, ctx); break;
+    case 'metier-origins': result = ofApplyOrigin(source); break;
+    case 'metier-goods': result = ofApplyGoods(source); break;
     case 'metier-value':
     case 'metier-gross-weight':
     case 'metier-net-weight':
     case 'metier-quantities':
     case 'metier-packages':
-      return ofApplyNumber(raw);
-    case 'metier-invoice-date': return ofApplyDate(raw);
-    case 'metier-currency': return ofApplyCurrency(raw);
+      result = ofApplyNumber(source); break;
+    case 'metier-invoice-date': result = ofApplyDate(source); break;
+    case 'metier-currency': result = ofApplyCurrency(source); break;
     case 'metier-article':
     case 'metier-tarifnr-key':
     case 'metier-invoice-number':
     case 'metier-internal-reference':
-      return ofApplyText(raw);
-    case 'metier-other': return ofApplyOther(raw);
+      result = ofApplyText(source); break;
+    case 'metier-other': result = ofApplyOther(source); break;
     default:
-      return { value: raw == null ? '' : raw, error: typeId ? 'Unknown field type.' : 'Choose a field type.' };
+      result = { value: source == null ? '' : source, error: typeId ? 'Unknown field type.' : 'Choose a field type.' };
   }
+  if (!opts.paint) return result;
+  return ofPaintShape(typeId, result, opts.paint);
+}
+function groupPaintedRecords(columns, records) {
+  const keys = columns.filter(c => c.options && c.options.paint && c.options.paint.group === 'group');
+  if (!keys.length) return records.map(rec => Object.assign({}, rec));
+  const out = [];
+  const at = new Map();
+  records.forEach(rec => {
+    const key = keys.map(c => String(rec[c.id] ?? '')).join('\x01');
+    if (!at.has(key)) { at.set(key, out.length); out.push(Object.assign({}, rec)); return; }
+    const acc = out[at.get(key)];
+    columns.forEach(c => {
+      const role = c.options && c.options.paint ? (c.options.paint.group || 'first') : 'first';
+      if (role === 'sum') {
+        const d = Math.max(0, Number(c.options.paint.decimals) || 0);
+        const a = Number(String(acc[c.id] ?? '').replace(',', '.')) || 0;
+        const b = Number(String(rec[c.id] ?? '').replace(',', '.')) || 0;
+        acc[c.id] = (a + b).toFixed(d);
+      } else if (role === 'join') {
+        const part = String(rec[c.id] ?? '');
+        const cur = String(acc[c.id] ?? '');
+        if (part && cur.split(' / ').indexOf(part) < 0) acc[c.id] = cur ? cur + ' / ' + part : part;
+      }
+    });
+  });
+  return out;
 }
 
 function ofRawFor(block, index, clientRows, bindings, answers) {
@@ -5722,7 +5798,7 @@ function renderOutputGrid(profile, clientRows, bindings, answers) {
     if (item.block.type !== 'metier-origins' || item.col < 0) return;
     for (let i = 0; i < item.used; i++) {
       const raw = ofRawFor(item.block, i, rowsIn, bind, ans);
-      originAt[i] = applyOutputField(item.block.type, raw, item.block.options, {}).value;
+      originAt[i] = applyOutputField(item.block.type, raw, item.block.options, { rowIndex: i }).value;
     }
   });
 
@@ -5733,7 +5809,7 @@ function renderOutputGrid(profile, clientRows, bindings, answers) {
     if (headerIndex >= 0 && headerIndex < grid.length) grid[headerIndex][item.col] = item.block.header;
     for (let i = 0; i < item.used; i++) {
       const raw = ofRawFor(item.block, i, rowsIn, bind, ans);
-      const applied = applyOutputField(item.block.type, raw, item.block.options, { origin: originAt[i] || '' });
+      const applied = applyOutputField(item.block.type, raw, item.block.options, { origin: originAt[i] || '', rowIndex: i });
       const at = item.block.startRow + i;
       if (at >= 0 && at < grid.length) grid[at][item.col] = applied.value == null ? '' : applied.value;
       if (applied.error) {
@@ -5746,6 +5822,32 @@ function renderOutputGrid(profile, clientRows, bindings, answers) {
       }
     }
   });
+  if (p.repeatTypes) {
+    const count = placed.reduce((max, item) => Math.max(max, item.used), 0);
+    const records = [];
+    for (let i = 0; i < count; i++) {
+      const rec = {};
+      placed.forEach(item => {
+        if (i < item.used && item.col >= 0) rec[item.block.id] = grid[item.block.startRow + i][item.col];
+      });
+      records.push(rec);
+    }
+    const grouped = groupPaintedRecords(p.columns, records);
+    placed.forEach(item => {
+      if (item.col < 0) return;
+      for (let i = 0; i < item.used; i++) {
+        const at = item.block.startRow + i;
+        if (grid[at]) grid[at][item.col] = '';
+      }
+    });
+    grouped.forEach((rec, i) => {
+      placed.forEach(item => {
+        if (item.col < 0) return;
+        const at = item.block.startRow + i;
+        if (grid[at]) grid[at][item.col] = rec[item.block.id] == null ? '' : rec[item.block.id];
+      });
+    });
+  }
   return {
     ok: errors.length === 0 && cellErrors.length === 0,
     errors: errors,
@@ -5835,6 +5937,7 @@ function ofFirstOfType(profile, map, typeId) {
 function consolidateOutputRows(profile, records, mode) {
   const p = normalizeOutputProfile(profile);
   const list = Array.isArray(records) ? records : [];
+  if (p.repeatTypes) return { rows: groupPaintedRecords(p.columns, list.map(rec => ofRecordMap(p, rec))), skipped: 0 };
   const ldRows = [];
   const firstByKey = new Map();
   let skipped = 0;
@@ -6506,14 +6609,25 @@ function renderAll(){
 }
 
 /* ---------------- output ---------------- */
-function transform(h,x){
+function transform(h,x,rowIndex){
+  if(!h||!h.type)return x?x.v:"";
   if(h.source==="ask")return "⟨ask⟩";
   if(h.source==="fixed")return h.fixedValue;
-  if(!x)return "";
-  const v=x.v;
-  if(h.type==="Tariff number"&&h.zeros!==false){const s=String(v).trim(),t=zerosTarget(h);if(/^\d+$/.test(s)&&s.length<t)return s.padStart(t,"0")}
-  if(NUMERIC_TYPES.includes(h.type)&&typeof v==="string"&&/^-?\d+(\.\d+)?$/.test(v.trim()))return Number(v);
-  return v;
+  const typeId=PF_TYPE[h.type]||"metier-other";
+  const options={paint:{
+    outFormat:typeId==="metier-tarifnr"?"text":(h.outFormat||"text"),
+    decimals:Number(h.decimals)||0,
+    dateFormat:h.dateFormat||"DD.MM.YYYY",
+    padTo:Number(h.padTo)||8,
+    digits:typeId==="metier-tarifnr"?(Number(h.digits)||8):0,
+    zeros:h.type==="Tariff number"?h.zeros!==false:!!h.zeros,
+    strip:!!h.strip,upper:!!h.upper,
+    map:Array.isArray(h.map)?h.map:[],
+    empty:h.empty||"blank",emptyValue:h.emptyValue||"",
+    group:h.group||"first",firstRow:!!h.firstRow
+  }};
+  if(typeId==="metier-tarifnr")options.restoreLeadingZeros=h.zeros!==false;
+  return applyOutputField(typeId,x?x.v:"",options,{rowIndex:rowIndex||0}).value;
 }
 function buildOutput(maxData){
   const own=CUR.own,rmRows=new Set(),rmCols=new Set();
@@ -6529,7 +6643,7 @@ function buildOutput(maxData){
       if(rmCols.has(c))continue;
       const x=cellAt(r,c),o=own.get(K(r,c));let v;
       if(o&&o.kind==="ig")v="";
-      else if(o&&o.kind==="dt"&&o.h)v=transform(o.h,x);
+      else if(o&&o.kind==="dt"&&o.h)v=transform(o.h,x,o.b?Math.max(0,r-o.b.r1):0);
       else v=x?x.v:"";
       row[oc++]=v;
     }

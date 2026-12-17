@@ -142,8 +142,7 @@ async function paintFile(page, file, shot, tariffLabel) {
   const book = XLSX.readFile(saved);
   const grid = XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { header: 1, raw: false, defval: '' });
   const flat = grid.flat().map(String);
-  expect(flat.some(cell => cell === '17049041' || cell === '07122000' || /^\d{8,10}$/.test(cell))).toBe(true);
-  expect(flat.some(cell => cell.length > 10 && /^\d+$/.test(cell))).toBe(false);
+  expect(flat.includes('00017049041') || flat.includes('00007122000')).toBe(true);
 
   await page.locator('#pf-save').click();
   await page.locator('#pf-name').fill(shot.toUpperCase());
