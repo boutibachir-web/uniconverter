@@ -114,6 +114,9 @@ test('rules check fails on a second page, a new store, or a new dependency', () 
     bundlers: [],
   };
   assert.equal(checkRuleSet(base).ok, true);
+  assert.equal(checkRuleSet({ ...base, htmlFiles: ['feedback-pr11.html', 'index.html'] }).ok, true);
+  assert.equal(checkRuleSet({ ...base, htmlFiles: ['feedback-pr11.html'] }).ok, false);
+  assert.equal(checkRuleSet({ ...base, htmlFiles: ['feedback-pr11.html', 'index.html', 'other.html'] }).ok, false);
   assert.equal(checkRuleSet({ ...base, htmlFiles: ['index.html', 'other.html'] }).ok, false);
   assert.equal(checkRuleSet({ ...base, html: base.html + "\nconst PROFILES_KEY = 'ld_profiles_v2';" }).ok, false);
   assert.equal(checkRuleSet({ ...base, pkg: { dependencies: { leftpad: '1' } } }).ok, false);

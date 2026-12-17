@@ -30,7 +30,7 @@ The feature list, with the test that covers each one, is in `docs/FEATURES.md`.
 
 ## Project rules
 
-Keep the design simple. The tool stays one HTML file. Do not add a bundler, a framework, or a second way to store profiles.
+Keep the design simple. The tool stays one HTML file. `feedback-pr11.html` is only the tester sheet. Do not add another HTML file, a bundler, a framework, or a second way to store profiles.
 
 Do not duplicate profiles. Mapping profiles already live in `ld_profiles_v1`. Country formats already live in `OUTPUT_PROFILES`. Open pull requests 1 and 2 add template output profiles on their own branches. Leave those branches alone.
 
