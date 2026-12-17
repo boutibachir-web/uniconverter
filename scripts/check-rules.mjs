@@ -1,6 +1,8 @@
 // Fails when the repo drifts from the rules in RULES.md.
 //
-// - one index.html, and no bundler config
+// - index.html is the only converter page
+// - feedback-pr11.html is the tester sheet, and no other HTML file is allowed
+// - no bundler config
 // - localStorage keys are exactly scripts/allowed-storage.json
 // - one store each for column mappings, the country id, and output formats
 // - a dependency name that is not in scripts/allowed-deps.json
@@ -11,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUNDLERS = ['vite.config.js', 'vite.config.ts', 'webpack.config.js', 'rollup.config.js', 'tsconfig.json'];
+// The tester sheet is not a second converter. Any other HTML file still fails.
+const ALLOWED_HTML = ['index.html', 'feedback-pr11.html'];
 
 export function storageKeysIn(html) {
   const keys = new Set();
@@ -28,7 +32,8 @@ export function dependencyNames(pkg) {
 export function checkRuleSet({ htmlFiles, html, pkg, allowedDeps, allowedStorage, bundlers }) {
   const errors = [];
   const files = [...htmlFiles].sort();
-  if (files.length !== 1 || files[0] !== 'index.html') {
+  const unknown = files.filter(name => !ALLOWED_HTML.includes(name));
+  if (!files.includes('index.html') || unknown.length) {
     errors.push('The tool must stay a single index.html. Found: ' + (files.join(', ') || '(none)'));
   }
   for (const name of bundlers || []) {

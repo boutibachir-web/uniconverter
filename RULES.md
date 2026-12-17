@@ -11,7 +11,7 @@
 
 ## Produit
 
-- Un seul `index.html`. Texte de l'écran en anglais. Design simple et sobre.
+- Un seul `index.html` pour l'outil. `feedback-pr11.html` est la feuille de retour des tests, pas une deuxième application. Aucune autre page HTML. Texte de l'écran en anglais. Design simple et sobre.
 - Pas de second stockage. Correspondances de colonnes : `ld_profiles_v1`. Pays choisi : `ld_output_profile_v1`. Liste des pays : `OUTPUT_PROFILES`. Formats de sortie : `ld_output_formats_v1`. Réglages : `ld_settings_v1`.
 - Un code tarif n'est jamais raccourci. Les zéros ne s'ajoutent que pour atteindre 8 chiffres.
 - Tester comme un utilisateur, dans Chrome, avec la souris : clic, glisser, Maj+clic, poignée. Tous les gestes, pas seulement le cas simple.
