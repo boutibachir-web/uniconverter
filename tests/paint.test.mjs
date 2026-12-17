@@ -19,13 +19,8 @@ function workbook(name) {
   return XLSX.read(fs.readFileSync(file), { type: 'buffer' });
 }
 
-test('obvious headers are guessed, including a short customs code', () => {
+test('detected headers keep their row and start with no type', () => {
   const w = loadApp();
-  assert.equal(w.pfPaint.guessType('Customs Code CH', ['17049041']), 'Tariff number');
-  assert.equal(w.pfPaint.guessType('Customes code CH', ['7122000']), 'Tariff number');
-  assert.equal(w.pfPaint.guessType('Customs Code', ['1704907100']), null);
-  assert.equal(w.pfPaint.guessType('Gross Unit weight', ['0.03']), 'Gross weight');
-
   const sheet = XLSX.utils.aoa_to_sheet([
     ['Customs Code CH', 'Origin', 'Gross Unit weight'],
     ['1234', 'CN', '0.20'],
@@ -35,11 +30,13 @@ test('obvious headers are guessed, including a short customs code', () => {
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'Lines');
   w.pfPaint.loadWorkbook(book, 'short.xlsx');
+  const state = w.pfPaint.state();
+  assert.equal(state.headerRow, 0);
+  assert.equal(state.headers.length, 3);
+  assert.ok(state.headers.every(h => h.type === ''));
   const out = w.pfPaint.buildOutput(10).flat().map(v => String(v));
-  assert.ok(out.includes('0000001234'));
-  assert.ok(out.includes('0000000012'));
+  assert.ok(out.includes('1234'));
   assert.ok(out.includes('8471300000'));
-  assert.equal(out.includes('847130'), false);
 });
 
 test('the real template keeps its shape and saves into the format store', () => {
@@ -47,9 +44,13 @@ test('the real template keeps its shape and saves into the format store', () => 
   w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
   const state = w.pfPaint.state();
   assert.equal(state.headerRow, 2);
-  assert.equal(state.headers.find(h => h.label === 'Customs Code CH').type, 'Tariff number');
-  assert.equal(state.headers.find(h => h.label === 'Gross Unit weight').type, 'Gross weight');
+  assert.ok(state.headers.every(h => h.type === ''));
+  assert.equal(state.headers.some(h => h.label === 'Customs Code CH'), true);
   assert.equal(state.headers.some(h => h.label === 'Shipment'), true);
+  const tariff = state.headers.find(h => h.label === 'Customs Code CH');
+  tariff.type = 'Tariff number';
+  tariff.digits = 11;
+  tariff.zeros = true;
   assert.ok(state.tableEnd < 1590);
   assert.ok(w.pfPaint.unassigned() > 0);
   const cells = w.pfPaint.buildOutput(4).flat().map(v => String(v));
@@ -59,16 +60,27 @@ test('the real template keeps its shape and saves into the format store', () => 
   assert.equal(saved.ok, true);
   const stored = JSON.parse(w.localStorage.getItem('ld_output_formats_v1'));
   assert.equal(stored[0].name, 'POST_X');
-  assert.equal(stored[0].columns.some(c => c.type === 'metier-tarifnr' && c.end.mode === 'last'), true);
+  assert.equal(stored[0].columns.some(c => c.type === 'metier-tarifnr' && c.end.mode === 'last' && c.options.paint.digits === 11), true);
   assert.equal(stored[0].layout.file, 'post-livraison.xlsx');
   w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
-  assert.equal(w.pfPaint.state().headers.find(h => h.label === 'Customs Code CH').type, 'Tariff number');
+  assert.equal(w.pfPaint.state().headers.find(h => h.label === 'Customs Code CH').digits, 11);
 });
 
 test('the same type can be saved twice, with header metadata', () => {
   const w = loadApp();
   w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
   const state = w.pfPaint.state();
+  const tariff = state.headers.find(h => h.label === 'Customs Code CH');
+  tariff.type = 'Tariff number';
+  tariff.digits = 8;
+  tariff.zeros = true;
+  for (const label of ['Gross Unit weight', 'Gross Weight']) {
+    const header = state.headers.find(h => h.label === label);
+    header.type = 'Gross weight';
+    header.outFormat = 'number';
+    header.decimals = 2;
+    header.group = 'sum';
+  }
   const weights = state.headers.filter(h => h.type === 'Gross weight');
   assert.ok(weights.length >= 2);
   const second = weights.find(h => h.label === 'Gross Weight');
@@ -109,7 +121,8 @@ test('the csv template guesses the same tariff and weight headers', () => {
   const w = loadApp();
   w.pfPaint.loadWorkbook(workbook('post-livraison.csv'), 'post-livraison.csv');
   const state = w.pfPaint.state();
-  assert.equal(state.headers.find(h => h.label === 'Customes code CH').type, 'Tariff number');
-  assert.equal(state.headers.find(h => h.label === 'Gross Unit weight').type, 'Gross weight');
+  assert.equal(state.headerRow, 2);
+  assert.ok(state.headers.every(h => h.type === ''));
+  assert.equal(state.headers.some(h => h.label === 'Customes code CH'), true);
   assert.equal(state.headers.some(h => h.label === 'Shipment'), true);
 });

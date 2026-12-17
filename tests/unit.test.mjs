@@ -356,6 +356,16 @@ test('tariff numbers gain leading zeros and a longer code is not cut', () => {
   const quoted = w.applyOutputField('metier-tarifnr', "'123456789012", { restoreLeadingZeros: false });
   assert.equal(quoted.value, '123456789012');
 
+  const six = w.applyOutputField('metier-tarifnr', '1234', { restoreLeadingZeros: true, paint: { digits: 6 } });
+  assert.equal(six.value, '001234');
+  assert.equal(six.error, null);
+  const eleven = w.applyOutputField('metier-tarifnr', '12', { restoreLeadingZeros: true, paint: { digits: 11 } });
+  assert.equal(eleven.value, '00000000012');
+  assert.equal(eleven.error, null);
+  const longer = w.applyOutputField('metier-tarifnr', '123456789012', { restoreLeadingZeros: true, paint: { digits: 8 } });
+  assert.equal(longer.value, '123456789012');
+  assert.match(longer.error, /8 digits/);
+
   const empty = w.applyOutputField('metier-tarifnr', '  ', {});
   assert.equal(empty.value, '');
   assert.equal(empty.error, 'HS code is required.');

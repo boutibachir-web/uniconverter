@@ -56,6 +56,9 @@ async function paintFile(page, file, shot, tariffLabel) {
   await expect(page.locator('#pf-grid td.hd', { hasText: tariffLabel })).toBeVisible();
   await expect(page.locator('#pf-grid td.dt').first()).toBeVisible();
   await expect(page.locator('#pf-grid', { hasText: 'Shipment' })).toBeVisible();
+  await page.locator('#pf-grid td.hd', { hasText: tariffLabel }).click();
+  await expect(page.locator('#pType')).toHaveValue('');
+  await page.locator('#pf-palette [data-tool="ptr"]').click();
   const startN = (await page.locator('#pf-stxt').innerText()).trim();
   await page.screenshot({ path: path.join(shots, shot + '-detected.png') });
 
@@ -115,14 +118,19 @@ async function paintFile(page, file, shot, tariffLabel) {
     await stroke(page, { x: b.x + b.width / 2, y: b.y + Math.min(12, b.height / 2) });
     await page.locator('#pf-pop button', { hasText: 'Remove from output' }).click();
   }
-  await expect(page.locator('#pf-save')).toBeEnabled();
+  await expect(page.locator('#pf-save')).toBeDisabled();
 
   await tool(page, 'ptr');
   await page.locator('#pf-grid td.hd', { hasText: tariffLabel }).click();
-  await expect(page.locator('#pType')).toBeVisible();
+  await expect(page.locator('#pType')).toHaveValue('');
+  await page.locator('#pType').selectOption('Tariff number');
+  await expect(page.locator('#pDigits')).toHaveValue('8');
+  await page.locator('#pDigits').selectOption('11');
+  await expect(page.locator('#pZeros')).toBeChecked();
   await page.locator('#pType').selectOption('Other');
   await expect(page.locator('#pf-save')).toBeDisabled();
   await page.locator('#pType').selectOption('Tariff number');
+  await page.locator('#pDigits').selectOption('11');
   await expect(page.locator('#pf-save')).toBeEnabled();
   await page.screenshot({ path: path.join(shots, shot + '-ready.png') });
 
@@ -143,7 +151,7 @@ async function paintFile(page, file, shot, tariffLabel) {
   await expect(page.locator('#pf-dlg')).toBeHidden();
   await page.reload();
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ld_output_formats_v1') || '[]'));
-  expect(stored.some(item => item.name === shot.toUpperCase() && item.columns.some(col => col.type === 'metier-tarifnr'))).toBe(true);
+  expect(stored.some(item => item.name === shot.toUpperCase() && item.columns.some(col => col.type === 'metier-tarifnr' && col.options.paint.digits === 11))).toBe(true);
 }
 
 test('paint the real xlsx template with the mouse', async ({ page }) => {
@@ -165,9 +173,16 @@ test('two headers can share a type and the panel metadata reloads', async ({ pag
   await page.reload();
   await page.locator('#create-output-profile').click();
   await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/post-livraison.xlsx'));
+  await page.locator('#pf-grid td.hd', { hasText: 'Customs Code CH' }).click();
+  await expect(page.locator('#pType')).toHaveValue('');
+  await page.locator('#pType').selectOption('Tariff number');
   const header = page.locator('#pf-grid td.hd', { hasText: /Gross\s*Weight/ }).last();
   await header.click();
+  await expect(page.locator('#pType')).toHaveValue('');
   await page.screenshot({ path: path.join(shots, 'meta-before.png') });
+  await page.locator('#pf-grid td.hd', { hasText: 'Gross Unit weight' }).click();
+  await page.locator('#pType').selectOption('Gross weight');
+  await header.click();
   await page.locator('#pType').selectOption('Gross weight');
   await page.locator('#pDec').fill('3');
   await page.locator('#pf-more').locator('summary').click();

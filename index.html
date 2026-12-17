@@ -5588,15 +5588,28 @@ function ofTrim(raw) {
 // digits and never slices a longer code. Off keeps the typed characters,
 // including a short code and a code longer than 8. Empty is never accepted.
 function ofApplyTariff(raw, options) {
+  const paint = options && options.paint;
+  const digits = paint && paint.digits != null ? Number(paint.digits) : 0;
   const restore = !options || options.restoreLeadingZeros !== false;
-  let value;
-  if (restore) {
-    const formatted = formatHsCode(raw);
-    value = formatted == null ? '' : String(formatted);
-  } else {
-    value = ofTrim(raw).replace(/^'+/, '');
+  if (!digits) {
+    let value;
+    if (restore) {
+      const formatted = formatHsCode(raw);
+      value = formatted == null ? '' : String(formatted);
+    } else {
+      value = ofTrim(raw).replace(/^'+/, '');
+    }
+    return { value: value, error: hsValidate(value) };
   }
-  return { value: value, error: hsValidate(value) };
+  const trimmed = ofTrim(raw).replace(/^'+/, '');
+  const only = trimmed.replace(/\D/g, '');
+  let value;
+  if (restore) value = only && only.length < digits ? only.padStart(digits, '0') : only;
+  else value = trimmed;
+  if (!value || !String(value).replace(/\D/g, '')) return { value: value, error: 'HS code is required.' };
+  const n = String(value).replace(/\D/g, '');
+  if (n.length !== digits) return { value: restore ? n : value, error: 'HS code must be ' + digits + ' digits (got ' + n.length + ').' };
+  return { value: restore ? n : value, error: null };
 }
 
 function ofApplyPreference(raw, options, context) {
@@ -5997,7 +6010,7 @@ function guessType(label,samples){
 }
 function paintDefaults(type){
   const base={outFormat:"text",decimals:2,dateFormat:"DD.MM.YYYY",zeros:false,padTo:8,strip:false,upper:false,map:[],empty:"blank",emptyValue:"",group:"first",firstRow:false};
-  if(type==="Tariff number")return Object.assign(base,{zeros:true,group:"group"});
+  if(type==="Tariff number")return Object.assign(base,{zeros:true,digits:8,group:"group",outFormat:"text"});
   if(type==="Preference")return Object.assign(base,{group:"group",map:[{from:"yes",to:"1"},{from:"no",to:"0"}]});
   if(type==="Country of origin")return Object.assign(base,{group:"group",upper:true});
   if(type==="Value"||type==="Gross weight"||type==="Net weight")return Object.assign(base,{outFormat:"number",decimals:2,group:"sum"});
@@ -6009,12 +6022,11 @@ function applyPaintDefaults(h){
   const d=paintDefaults(h.type||"Other");
   h.outFormat=d.outFormat;h.decimals=d.decimals;h.dateFormat=d.dateFormat;h.zeros=d.zeros;h.padTo=d.padTo;
   h.strip=d.strip;h.upper=d.upper;h.map=d.map.map(x=>({from:x.from,to:x.to}));
-  h.empty=d.empty;h.emptyValue=d.emptyValue;h.group=d.group;h.firstRow=d.firstRow;
-  if(h.type==="Tariff number")h.padTo=zerosTarget(h);
+  h.empty=d.empty;h.emptyValue=d.emptyValue;h.group=d.group;h.firstRow=d.firstRow;h.digits=d.digits||0;
 }
 function addHeaderCell(r,c,type){
-  const h={id:S.nextId++,r,c,label:clean(cellAt(r,c)?cellAt(r,c).text:""),type:type||"Other",source:"client",fixedValue:""};
-  applyPaintDefaults(h);
+  const h={id:S.nextId++,r,c,label:clean(cellAt(r,c)?cellAt(r,c).text:""),type:type||"",source:"client",fixedValue:""};
+  if(h.type)applyPaintDefaults(h);
   S.headers.push(h);return h;
 }
 function rowSaysTotal(r){
@@ -6040,9 +6052,7 @@ function detect(){
     S.tableStart=hr+1;S.tableEnd=end;
     const tableLinks={};
     for(const c of hc){
-      const samples=[];for(let r=hr+1;r<=Math.min(end,hr+30);r++)samples.push(filled(r,c)?clean(cellAt(r,c).text):"");
-      const type=guessType(clean(cellAt(hr,c).text),samples);
-      const h=addHeaderCell(hr,c,type);
+      const h=addHeaderCell(hr,c,"");
       tableLinks[c]=h.id;
     }
     // one RELATIVE block per run of neighbouring header columns: it follows the length of the table
@@ -6052,7 +6062,6 @@ function detect(){
     if(runStart!==null)runs.push([runStart,prev]);
     for(const [c1,c2] of runs){const links={};for(let c=c1;c<=c2;c++)links[c]=tableLinks[c];
       S.blocks.push({id:S.nextBid++,kind:"dt",r1:hr+1,c1,r2:end,c2,rel:true,links})}
-    for(const h of S.headers)if(h.type==="Tariff number"){delete CUR.zc[h.id];h.padTo=zerosTarget(h)}
   }
   const inTable=(r)=>hr>=0&&r>=hr&&r<=S.tableEnd;
   for(let r=0;r<R;r++){
@@ -6066,9 +6075,7 @@ function detect(){
       if(filled(r,c+1)&&(colon||isNumeric(r,c+1))&&!/:$/.test(cellAt(r,c+1).text.trim()))d=[r,c+1];
       else if(colon&&filled(r+1,c)&&!inTable(r+1)&&!/:$/.test(cellAt(r+1,c).text.trim()))d=[r+1,c];
       if(!d||S.blocks.some(b=>d[0]>=b.r1&&d[0]<=b.r2&&d[1]>=b.c1&&d[1]<=b.c2))continue;
-      const h=addHeaderCell(r,c,null);h.label=clean(t.replace(/:$/,""));
-      const g=guessType(h.label,[clean(cellAt(d[0],d[1]).text)]);
-      if(g){h.type=g;applyPaintDefaults(h)}
+      const h=addHeaderCell(r,c,"");h.label=clean(t.replace(/:$/,""));
       S.blocks.push({id:S.nextBid++,kind:"dt",r1:d[0],c1:d[1],r2:d[0],c2:d[1],rel:false,links:{[d[1]]:h.id}});
     }
   }
@@ -6155,8 +6162,7 @@ function applyRect(tool,q){
     for(let r=q.r1;r<=q.r2&&n<400;r++)for(let c=q.c1;c<=q.c2;c++){
       if(!filled(r,c)||headerAt(r,c))continue;n++;
       carve({r1:r,r2:r,c1:c,c2:c});
-      const t=guessType(clean(cellAt(r,c).text),[]);
-      addHeaderCell(r,c,t); // manual header: never re-attaches old auto-detected data
+      addHeaderCell(r,c,""); // manual header: never re-attaches old auto-detected data
     }
     return null;
   }
@@ -6438,31 +6444,32 @@ const CODE_TYPES=["Article number","Tariff key","Invoice number","Internal refer
 function renderPanel(){
   const p=pf$("pf-panel"),sh=S.openHid?headerById(S.openHid):null;
   p.hidden=!sh;if(!sh)return;
-  if(sh.outFormat==null)applyPaintDefaults(sh);
+  if(sh.type&&sh.outFormat==null)applyPaintDefaults(sh);
   const n=CUR.num.get(sh.id);
   const tariff=sh.type==="Tariff number";
   const format=tariff?"text":(sh.outFormat||"text");
-  const codeLike=tariff||(format==="text"&&CODE_TYPES.includes(sh.type));
+  const codeLike=!tariff&&format==="text"&&CODE_TYPES.includes(sh.type);
   const maps=Array.isArray(sh.map)?sh.map:[];
   const mapRows=maps.concat([{from:"",to:""}]);
   const moreOpen=pf$("pf-more")&&pf$("pf-more").open;
   p.innerHTML=`<div class="in"><h3><span class="bdg">${n}</span>${esc(sh.label)}</h3>
-    <div class="fld"><label class="t">Type</label><select id="pType">${TYPES.map(t=>`<option value="${esc(t)}" ${t===sh.type?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
+    <div class="fld"><label class="t">Type</label><select id="pType"><option value="" ${sh.type?"":"selected"}>Choose a type</option>${TYPES.map(t=>`<option value="${esc(t)}" ${t===sh.type?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
     <div class="fld"><label class="t">Source</label>
       <label class="radio"><input type="radio" name="src" value="client" ${sh.source==="client"?"checked":""}> From client file</label>
       <label class="radio"><input type="radio" name="src" value="fixed" ${sh.source==="fixed"?"checked":""}> Fixed value</label>
       ${sh.source==="fixed"?`<input type="text" id="pFixed" value="${esc(sh.fixedValue)}" style="margin:2px 0 4px 24px;width:calc(100% - 24px)">`:""}
       <label class="radio"><input type="radio" name="src" value="ask" ${sh.source==="ask"?"checked":""}> Ask at conversion</label></div>
-    ${tariff?"":`<div class="fld"><label class="t">Output format</label><select id="pFormat">
+    ${!sh.type?"":tariff?`<div class="fld"><label class="t">Digits</label><select id="pDigits">${[6,8,10,11].map(n=>`<option value="${n}" ${Number(sh.digits)===n?"selected":""}>${n}</option>`).join("")}</select></div>
+      <label class="radio"><input type="checkbox" id="pZeros" ${sh.zeros!==false?"checked":""}> Restore missing leading zeros</label>`:`<div class="fld"><label class="t">Output format</label><select id="pFormat">
       <option value="text" ${format==="text"?"selected":""}>Text</option>
       <option value="number" ${format==="number"?"selected":""}>Number</option>
       <option value="date" ${format==="date"?"selected":""}>Date</option></select></div>`}
     ${format==="number"?`<div class="fld"><label class="t">Decimals</label><input id="pDec" type="number" min="0" max="6" value="${Number(sh.decimals)||0}"></div>`:""}
     ${format==="date"?`<div class="fld"><label class="t">Date format</label><select id="pDate">
       ${["DD.MM.YYYY","YYYY-MM-DD","DD/MM/YYYY"].map(f=>`<option ${sh.dateFormat===f?"selected":""}>${f}</option>`).join("")}</select></div>`:""}
-    ${codeLike?`<div class="fld"><label class="radio"><input type="checkbox" id="pZeros" ${sh.zeros?"checked":""}> Leading zeros</label>
+    ${!sh.type?"":codeLike?`<div class="fld"><label class="radio"><input type="checkbox" id="pZeros" ${sh.zeros?"checked":""}> Leading zeros</label>
       ${sh.zeros?`<select id="pPad"><option value="8" ${Number(sh.padTo)!==10?"selected":""}>8 digits</option><option value="10" ${Number(sh.padTo)===10?"selected":""}>10 digits</option></select>`:""}</div>`:""}
-    <details id="pf-more" ${moreOpen?"open":""}><summary>More</summary>
+    ${!sh.type?"":`<details id="pf-more" ${moreOpen?"open":""}><summary>More</summary>
       ${format==="text"?`<label class="radio"><input type="checkbox" id="pStrip" ${sh.strip?"checked":""}> Remove accents</label>
       <label class="radio"><input type="checkbox" id="pUpper" ${sh.upper?"checked":""}> Uppercase</label>`:""}
       <div class="fld"><label class="t">If empty</label><select id="pEmpty">
@@ -6479,7 +6486,7 @@ function renderPanel(){
       <div class="fld"><label class="t">Value mapping</label>
         ${mapRows.map((row,i)=>`<div class="row2"><input type="text" data-map="from" data-i="${i}" value="${esc(row.from)}" placeholder="From"><input type="text" data-map="to" data-i="${i}" value="${esc(row.to)}" placeholder="To"></div>`).join("")}
       </div>
-    </details>
+    </details>`}
   </div>`;
 }
 function computeFresh(){
@@ -6722,6 +6729,7 @@ pf$("pf-panel").addEventListener("change",e=>{
   if(e.target.id==="pFormat"){pushHist();sh.outFormat=e.target.value;renderAll();return}
   if(e.target.id==="pDate"){pushHist();sh.dateFormat=e.target.value;return}
   if(e.target.id==="pPad"){pushHist();sh.padTo=Number(e.target.value);return}
+  if(e.target.id==="pDigits"){pushHist();sh.digits=Number(e.target.value);return}
   if(e.target.id==="pEmpty"){pushHist();sh.empty=e.target.value;renderAll();return}
   if(e.target.id==="pGroup"){pushHist();sh.group=e.target.value;return}
   if(e.target.id==="pStrip"){pushHist();sh.strip=e.target.checked;return}
@@ -6764,6 +6772,7 @@ OF_FIELD_TYPES.forEach(t=>{PF_TYPE[t.label]=t.id});
 function pfToEngine(profileName){
   const columns=[];
   for(const h of S.headers.slice().sort((a,b)=>a.r-b.r||a.c-b.c)){
+    if(!h.type)continue;
     let dataCol=h.c,r2=h.r,rel=false;
     for(const b of S.blocks){
       if(b.kind!=="dt")continue;
@@ -6781,6 +6790,7 @@ function pfToEngine(profileName){
       decimals:Number(h.decimals)||0,
       dateFormat:h.dateFormat||"DD.MM.YYYY",
       padTo:Number(h.padTo)||8,
+      digits:typeId==="metier-tarifnr"?(Number(h.digits)||8):0,
       zeros:!!h.zeros,
       strip:!!h.strip,
       upper:!!h.upper,
