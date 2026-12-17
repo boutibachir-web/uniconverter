@@ -22,7 +22,7 @@ Profiles and settings:
 - `saveProfile`, `loadProfiles`, `bestProfile`, and `applyProfileData` keep column mappings under the key `ld_profiles_v1`. `doGenerateLD` writes one automatically. At most 25 are kept.
 - `loadSettings` and `saveSettings` keep the HS database URL and consolidate limits under `ld_settings_v1`.
 - `saveProfile_country` stores the selected country under `ld_output_profile_v1`. The country screen still shows on every open.
-- Output format profiles (the column layout a user will build in a later screen) are stored under `ld_output_formats_v1`, capped at 25. They are not column mappings and they are not `OUTPUT_PROFILES`. No screen reads them yet. `exportOutputFormat` and `importOutputFormat` turn one profile into JSON and back.
+- Output format profiles are stored under `ld_output_formats_v1`, capped at 25. They are not column mappings and they are not `OUTPUT_PROFILES`. `ph-format` paints a template into that store. `exportOutputFormat` and `importOutputFormat` turn one profile into JSON and back.
 
 Clicks go through the `data-action` map at the end of the script. A new button needs an entry there.
 

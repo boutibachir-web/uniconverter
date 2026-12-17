@@ -1,0 +1,205 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { loadApp } from './load-app.mjs';
+
+const require = createRequire(import.meta.url);
+const XLSX = require('xlsx');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function workbook(name) {
+  const file = path.join(root, 'tests', 'fixtures', name);
+  if (name.endsWith('.csv')) {
+    const text = fs.readFileSync(file, 'utf8');
+    return XLSX.read(text, { type: 'string', raw: true, FS: ';' });
+  }
+  return XLSX.read(fs.readFileSync(file), { type: 'buffer' });
+}
+
+test('detected headers keep their row and start with no type', () => {
+  const w = loadApp();
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Customs Code CH', 'Origin', 'Gross Unit weight'],
+    ['1234', 'CN', '0.20'],
+    ['8471300000', 'DE', '0.30'],
+    ['12', 'FR', '0.10'],
+  ]);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, 'Lines');
+  w.pfPaint.loadWorkbook(book, 'short.xlsx');
+  const state = w.pfPaint.state();
+  assert.equal(state.headerRow, 0);
+  assert.equal(state.headers.length, 3);
+  assert.ok(state.headers.every(h => h.type === ''));
+  const out = w.pfPaint.buildOutput(10).flat().map(v => String(v));
+  assert.ok(out.includes('1234'));
+  assert.ok(out.includes('8471300000'));
+});
+
+test('the real template keeps its shape and saves into the format store', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
+  const state = w.pfPaint.state();
+  assert.equal(state.headerRow, 2);
+  assert.ok(state.headers.every(h => h.type === ''));
+  assert.equal(state.headers.some(h => h.label === 'Customs Code CH'), true);
+  assert.equal(state.headers.some(h => h.label === 'Shipment'), true);
+  const tariff = state.headers.find(h => h.label === 'Customs Code CH');
+  tariff.type = 'Tariff number';
+  tariff.digits = 11;
+  tariff.zeros = true;
+  assert.ok(state.tableEnd < 1590);
+  assert.ok(w.pfPaint.unassigned() > 0);
+  const cells = w.pfPaint.buildOutput(4).flat().map(v => String(v));
+  assert.ok(cells.includes('00017049041'));
+  assert.ok(cells.includes('1704907100'));
+  const saved = w.saveOutputFormat(w.pfPaint.toEngine('POST_X'));
+  assert.equal(saved.ok, true);
+  const stored = JSON.parse(w.localStorage.getItem('ld_output_formats_v1'));
+  assert.equal(stored[0].name, 'POST_X');
+  assert.equal(stored[0].columns.some(c => c.type === 'metier-tarifnr' && c.end.mode === 'last' && c.options.paint.digits === 11), true);
+  assert.equal(stored[0].layout.file, 'post-livraison.xlsx');
+  w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
+  assert.equal(w.pfPaint.state().headers.find(h => h.label === 'Customs Code CH').digits, 11);
+});
+
+test('the same type can be saved twice, with header metadata', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
+  const state = w.pfPaint.state();
+  const tariff = state.headers.find(h => h.label === 'Customs Code CH');
+  tariff.type = 'Tariff number';
+  tariff.digits = 8;
+  tariff.zeros = true;
+  for (const label of ['Gross Unit weight', 'Gross Weight']) {
+    const header = state.headers.find(h => h.label === label);
+    header.type = 'Gross weight';
+    header.outFormat = 'number';
+    header.decimals = 2;
+    header.group = 'sum';
+  }
+  const weights = state.headers.filter(h => h.type === 'Gross weight');
+  assert.ok(weights.length >= 2);
+  const second = weights.find(h => h.label === 'Gross Weight');
+  second.decimals = 3;
+  second.upper = true;
+  second.empty = 'default';
+  second.emptyValue = '0';
+  second.group = 'sum';
+  second.map = [{ from: 'yes', to: '1' }];
+  const saved = w.saveOutputFormat(w.pfPaint.toEngine('META'));
+  assert.equal(saved.ok, true, (saved.errors || []).join('; '));
+  const stored = JSON.parse(w.localStorage.getItem('ld_output_formats_v1'));
+  assert.equal(stored[0].repeatTypes, true);
+  assert.ok(stored[0].columns.filter(c => c.type === 'metier-gross-weight').length >= 2);
+  const col = stored[0].columns.find(c => c.header === 'Gross Weight');
+  assert.equal(col.options.paint.decimals, 3);
+  assert.equal(col.options.paint.upper, true);
+  assert.equal(col.options.paint.empty, 'default');
+  assert.equal(col.options.paint.emptyValue, '0');
+  assert.equal(col.options.paint.map[0].to, '1');
+  const refused = w.validateOutputProfile({
+    name: 'Twice', format: 'xlsx', columns: [
+      { col: 'A', startRow: 1, header: 'A', type: 'metier-tarifnr' },
+      { col: 'B', startRow: 1, header: 'B', type: 'metier-tarifnr' },
+    ],
+  });
+  assert.equal(refused.ok, false);
+  const allowed = w.validateOutputProfile(Object.assign({ repeatTypes: true }, refused.profile));
+  assert.equal(allowed.ok, true, allowed.errors.join('; '));
+  w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
+  const again = w.pfPaint.state().headers.find(h => h.label === 'Gross Weight');
+  assert.equal(again.decimals, 3);
+  assert.equal(again.upper, true);
+  assert.equal(again.emptyValue, '0');
+});
+
+function paintOf(type, raw, paint, rowIndex) {
+  const w = loadApp();
+  return w.applyOutputField(type, raw, {
+    restoreLeadingZeros: true,
+    paint: Object.assign({ outFormat: 'text', decimals: 2, dateFormat: 'DD.MM.YYYY', empty: 'blank', map: [] }, paint),
+  }, { rowIndex: rowIndex || 0 });
+}
+
+test('painted settings format a cell and leave the plain engine path alone', () => {
+  const w = loadApp();
+  assert.equal(paintOf('metier-tarifnr', '1234', { digits: 11, outFormat: 'number' }).value, '00000001234');
+  assert.equal(paintOf('metier-value', '1.235', { outFormat: 'number', decimals: 2 }).value, '1.24');
+  assert.equal(paintOf('metier-invoice-date', '2024-06-15', { outFormat: 'date', dateFormat: 'YYYY-MM-DD' }).value, '2024-06-15');
+  assert.equal(paintOf('metier-invoice-date', '2024-06-15', { outFormat: 'date', dateFormat: 'DD/MM/YYYY' }).value, '15/06/2024');
+  assert.equal(paintOf('metier-article', '123', { zeros: true, padTo: 8 }).value, '00000123');
+  assert.equal(paintOf('metier-goods', 'Café', { strip: true, upper: true }).value, 'CAFE');
+  assert.equal(paintOf('metier-preference', 'yes', { map: [{ from: 'yes', to: '300' }] }).value, '300');
+  assert.equal(paintOf('metier-goods', '', { empty: 'default', emptyValue: 'N/A' }).value, 'N/A');
+  assert.equal(paintOf('metier-goods', '', { empty: 'autonumber' }, 2).value, '3');
+  assert.equal(paintOf('metier-goods', 'Keep', { firstRow: true }, 1).value, '');
+  assert.equal(w.applyOutputField('metier-tarifnr', '1234', {}).value, '00001234');
+});
+
+test('a painted profile groups each column, including two tariff columns', () => {
+  const w = loadApp();
+  const columns = [
+    { id: 'a', type: 'metier-tarifnr', options: { paint: { group: 'group', digits: 8 } } },
+    { id: 'b', type: 'metier-tarifnr', options: { paint: { group: 'group', digits: 8 } } },
+    { id: 'v', type: 'metier-value', options: { paint: { group: 'sum', decimals: 2, outFormat: 'number' } } },
+    { id: 'g', type: 'metier-goods', options: { paint: { group: 'join' } } },
+    { id: 'n', type: 'metier-article', options: { paint: { group: 'first' } } },
+  ];
+  const rows = w.consolidateOutputRows({
+    name: 'Painted', format: 'xlsx', repeatTypes: true, columns,
+  }, [
+    { a: '11111111', b: '22222222', v: '1.50', g: 'Red', n: 'A' },
+    { a: '11111111', b: '22222222', v: '2.25', g: 'Blue', n: 'B' },
+    { a: '33333333', b: '22222222', v: '4.00', g: 'Red', n: 'C' },
+  ]).rows;
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].a, '11111111');
+  assert.equal(rows[0].b, '22222222');
+  assert.equal(rows[0].v, '3.75');
+  assert.equal(rows[0].g, 'Red / Blue');
+  assert.equal(rows[0].n, 'A');
+  assert.equal(rows[1].a, '33333333');
+});
+
+test('Switzerland and Germany sample rows stay the same', () => {
+  const w = loadApp();
+  function arrayBuffer(file) {
+    const buf = fs.readFileSync(file);
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  }
+  function mapHeaders(headers, names) {
+    const mapping = {};
+    for (const name of names) mapping[name] = { colIndex: headers.indexOf(name), skipped: false };
+    return mapping;
+  }
+  const chParsed = w.parseFile(arrayBuffer(path.join(root, 'tests/fixtures/sample.csv')), 'sample.csv');
+  w.S.hsEnabled = false;
+  w.S.hsDb = null;
+  w.S.prMode = '10';
+  w.S.waehrung = 'EUR';
+  w.S.unterlagenDatum = '15.06.2024';
+  w.S.shipCounters = {};
+  w.S.mapping = mapHeaders(chParsed.headers, ['Tarifnummer', 'TN Schlüssel', 'PR', 'Ursprung', 'Warenbeschreibung', 'Rechnungsbetrag', 'Rohmasse', 'Eigenmasse', 'Invoice No', 'Währung']);
+  const ch = w.extractRowsLD({ name: 'sample.csv', rows: chParsed.rows }, 3, true, '', { __counter: 0 });
+  assert.equal(JSON.stringify(ch.rows), JSON.stringify([[null, null, 3, 'PAK', '84713000', '1', 'KEY1', 1, 'CN', 'Laptop', 1.234, 'USD', 2.5, 2, '', 862, 'INV-9', '15.06.2024', '', '', '']]));
+  const deParsed = w.parseFile(arrayBuffer(path.join(root, 'tests/fixtures/de-sample.csv')), 'de-sample.csv');
+  w.S.prMode = 'all0';
+  w.S.betrieblicheId = 'BID1';
+  w.S.mapping = mapHeaders(deParsed.headers, ['Warennr', 'Artikelnr', 'Menge', 'Preis', 'Ursprungsland', 'Eigenmasse', 'Rohmasse', 'Warenbezeichnung']);
+  const de = w.extractRowsDE({ name: 'de-sample.csv', rows: deParsed.rows }, 3, true);
+  assert.equal(JSON.stringify(de), JSON.stringify([['SKU9', 4, 'NAR', 12.5, 'DE', 1.1, 2.2, 'KG', 'KG', '84713000', 'Cable', '100', 3, 'PK', 'BID1', '']]));
+});
+
+test('the csv template guesses the same tariff and weight headers', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('post-livraison.csv'), 'post-livraison.csv');
+  const state = w.pfPaint.state();
+  assert.equal(state.headerRow, 2);
+  assert.ok(state.headers.every(h => h.type === ''));
+  assert.equal(state.headers.some(h => h.label === 'Customes code CH'), true);
+  assert.equal(state.headers.some(h => h.label === 'Shipment'), true);
+});

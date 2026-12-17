@@ -10,7 +10,7 @@ const node = process.execPath;
 const playwright = path.join(root, 'node_modules', '.bin', 'playwright');
 
 export const steps = [
-  ['unit', node, ['--test', 'tests/unit.test.mjs', 'tests/check-scripts.test.mjs']],
+  ['unit', node, ['--test', 'tests/unit.test.mjs', 'tests/check-scripts.test.mjs', 'tests/paint.test.mjs']],
   ['english', node, ['scripts/check-english.mjs']],
   ['output', node, ['scripts/check-output.mjs']],
   ['browser', playwright, ['test']],

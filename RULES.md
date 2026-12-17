@@ -20,7 +20,7 @@
 
 Le détail est dans `docs/FEATURES.md`. Suisse (LINEDROP, 21 colonnes) et Allemagne (DBH, 16 colonnes) convertissent. Les autres pays affichent Coming soon. La consolidation groupe par code tarif, origine et préférence, et additionne le montant, les poids et la quantité.
 
-Le moteur de format de sortie décrit des colonnes (position, titre, source, type). Il n'a pas d'écran. Types : Tariff number (obligatoire), Article number, Tariff key, Preference, Country of origin, Goods description, Value, Currency, Gross weight, Net weight, Quantity, Invoice number, Number of packages, Internal reference, Invoice date, Other. Tous sont uniques sauf Other. La consolidation du moteur reprend le groupe tarif / origine / préférence. Currency, Invoice number, Number of packages, Internal reference, Invoice date et Other n'y entrent pas.
+Le moteur de format de sortie décrit des colonnes (position, titre, source, type). L'écran `ph-format` peint un modèle dans ce stockage. Types : Tariff number (obligatoire), Article number, Tariff key, Preference, Country of origin, Goods description, Value, Currency, Gross weight, Net weight, Quantity, Invoice number, Number of packages, Internal reference, Invoice date, Other. L'écran de peinture peut répéter un type (`repeatTypes`). `placeOutputBlock` refuse encore un doublon. La consolidation du moteur reprend le groupe tarif / origine / préférence. Currency, Invoice number, Number of packages, Internal reference, Invoice date et Other n'y entrent pas.
 
 ## Contrôles
 
