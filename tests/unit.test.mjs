@@ -364,7 +364,13 @@ test('tariff numbers gain leading zeros and a longer code is not cut', () => {
   assert.equal(eleven.error, null);
   const longer = w.applyOutputField('metier-tarifnr', '123456789012', { restoreLeadingZeros: true, paint: { digits: 8 } });
   assert.equal(longer.value, '123456789012');
-  assert.match(longer.error, /8 digits/);
+  assert.equal(longer.error, null);
+  const typed = w.applyOutputField('metier-tarifnr', '1234', { restoreLeadingZeros: true, paint: { digits: 12 } });
+  assert.equal(typed.value, '000000001234');
+  assert.equal(typed.error, null);
+  const typedLong = w.applyOutputField('metier-tarifnr', '1234567890123', { restoreLeadingZeros: true, paint: { digits: 12 } });
+  assert.equal(typedLong.value, '1234567890123');
+  assert.equal(typedLong.error, null);
 
   const empty = w.applyOutputField('metier-tarifnr', '  ', {});
   assert.equal(empty.value, '');

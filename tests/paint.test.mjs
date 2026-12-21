@@ -140,6 +140,76 @@ test('painted settings format a cell and leave the plain engine path alone', () 
   assert.equal(w.applyOutputField('metier-tarifnr', '1234', {}).value, '00001234');
 });
 
+test('a typed tariff length pads short codes and keeps a longer code', () => {
+  assert.equal(paintOf('metier-tarifnr', '1234', { digits: 12, zeros: true }).value, '000000001234');
+  assert.equal(paintOf('metier-tarifnr', '99', { digits: 8, zeros: true }).value, '00000099');
+  assert.equal(paintOf('metier-tarifnr', '1234567890123', { digits: 12, zeros: true }).value, '1234567890123');
+  assert.equal(paintOf('metier-tarifnr', '123456789012', { digits: 8, zeros: true }).value, '123456789012');
+  assert.equal(typeof paintOf('metier-tarifnr', '1234', { digits: 12 }).value, 'string');
+});
+
+test('painted dates use every listed format, with the three original choices first', () => {
+  const w = loadApp();
+  const formats = [
+    'DD.MM.YYYY', 'YYYY-MM-DD', 'DD/MM/YYYY',
+    'MM/DD/YYYY', 'DD-MM-YYYY', 'YYYY.MM.DD', 'YYYY/MM/DD', 'DD.MM.YY', 'DD/MM/YY', 'YYYYMMDD',
+  ];
+  const expected = {
+    'DD.MM.YYYY': '15.06.2024',
+    'YYYY-MM-DD': '2024-06-15',
+    'DD/MM/YYYY': '15/06/2024',
+    'MM/DD/YYYY': '06/15/2024',
+    'DD-MM-YYYY': '15-06-2024',
+    'YYYY.MM.DD': '2024.06.15',
+    'YYYY/MM/DD': '2024/06/15',
+    'DD.MM.YY': '15.06.24',
+    'DD/MM/YY': '15/06/24',
+    'YYYYMMDD': '20240615',
+  };
+  for (const format of formats) {
+    assert.equal(w.ofPaintDate('2024-06-15', format), expected[format]);
+    assert.equal(paintOf('metier-invoice-date', '15.06.2024', { outFormat: 'date', dateFormat: format }).value, expected[format]);
+  }
+});
+
+test('a partial painted profile converts every sample row and keeps duplicate types apart', () => {
+  const w = loadApp();
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['HS8', 'HS11', 'Amount', 'Invoice date', 'Origin', 'Note'],
+    ['1234', '12', '1.235', '2024-06-15', 'CN', 'keep-me'],
+    ['123456789012', '1234567890123', '12.5', '15.06.2024', 'DE', 'also-keep'],
+    ['99', '84713000', '0.1', '2024-12-01', 'FR', 'last-row'],
+  ]);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, 'Lines');
+  w.pfPaint.loadWorkbook(book, 'partial.xlsx');
+  const state = w.pfPaint.state();
+  const byLabel = label => state.headers.find(h => h.label === label);
+  const hs8 = byLabel('HS8');
+  hs8.type = 'Tariff number';
+  hs8.digits = 12;
+  hs8.zeros = true;
+  const hs11 = byLabel('HS11');
+  hs11.type = 'Tariff number';
+  hs11.digits = 11;
+  hs11.zeros = true;
+  const amount = byLabel('Amount');
+  amount.type = 'Value';
+  amount.outFormat = 'number';
+  amount.decimals = 2;
+  const date = byLabel('Invoice date');
+  date.type = 'Invoice date';
+  date.outFormat = 'date';
+  date.dateFormat = 'MM/DD/YYYY';
+  assert.equal(byLabel('Origin').type, '');
+  assert.equal(byLabel('Note').type, '');
+  const rows = w.pfPaint.buildOutput();
+  assert.equal(rows.length, 4);
+  assert.equal(JSON.stringify(Array.from(rows[1], String)), JSON.stringify(['000000001234', '00000000012', '1.24', '06/15/2024', 'CN', 'keep-me']));
+  assert.equal(JSON.stringify(Array.from(rows[2], String)), JSON.stringify(['123456789012', '1234567890123', '12.50', '06/15/2024', 'DE', 'also-keep']));
+  assert.equal(JSON.stringify(Array.from(rows[3], String)), JSON.stringify(['000000000099', '00084713000', '0.10', '12/01/2024', 'FR', 'last-row']));
+});
+
 test('a painted profile groups each column, including two tariff columns', () => {
   const w = loadApp();
   const columns = [

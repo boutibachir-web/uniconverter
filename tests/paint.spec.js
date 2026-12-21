@@ -125,12 +125,14 @@ async function paintFile(page, file, shot, tariffLabel) {
   await expect(page.locator('#pType')).toHaveValue('');
   await page.locator('#pType').selectOption('Tariff number');
   await expect(page.locator('#pDigits')).toHaveValue('8');
-  await page.locator('#pDigits').selectOption('11');
+  await page.locator('#pDigits').fill('11');
+  await page.locator('#pDigits').press('Tab');
   await expect(page.locator('#pZeros')).toBeChecked();
   await page.locator('#pType').selectOption('Other');
   await expect(page.locator('#pf-save')).toBeDisabled();
   await page.locator('#pType').selectOption('Tariff number');
-  await page.locator('#pDigits').selectOption('11');
+  await page.locator('#pDigits').fill('11');
+  await page.locator('#pDigits').press('Tab');
   await expect(page.locator('#pf-save')).toBeEnabled();
   await page.screenshot({ path: path.join(shots, shot + '-ready.png') });
 
@@ -229,4 +231,72 @@ test('paint the real csv template with the mouse', async ({ page }) => {
   await useLocalLibraries(page);
   await page.goto('/');
   await paintFile(page, path.join(root, 'tests/fixtures/post-livraison.csv'), 'paint-csv', 'Customes code CH');
+});
+
+test('partial profile generates a full test workbook from a real xlsx', async ({ page }) => {
+  test.setTimeout(90000);
+  fs.mkdirSync(shots, { recursive: true });
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/paint-partial.xlsx'));
+  await expect(page.locator('#pf-editor')).toBeVisible();
+  await expect(page.locator('#pf-grid td.hd', { hasText: 'HS8' })).toBeVisible();
+  await page.screenshot({ path: path.join(shots, 'partial-before.png') });
+
+  await page.locator('#pf-grid td.hd', { hasText: 'HS8' }).click();
+  await page.locator('#pType').selectOption('Tariff number');
+  await page.locator('#pDigits').fill('12');
+  await page.locator('#pDigits').press('Tab');
+  await expect(page.locator('#pZeros')).toBeChecked();
+
+  await page.locator('#pf-grid td.hd', { hasText: 'HS11' }).click();
+  await page.locator('#pType').selectOption('Tariff number');
+  await page.locator('#pDigits').fill('11');
+  await page.locator('#pDigits').press('Tab');
+
+  await page.locator('#pf-grid td.hd', { hasText: 'Amount' }).click();
+  await page.locator('#pType').selectOption('Value');
+  await expect(page.locator('#pFormat')).toHaveValue('number');
+  await page.locator('#pDec').fill('2');
+  await page.locator('#pDec').press('Tab');
+
+  await page.locator('#pf-grid td.hd', { hasText: 'Invoice date' }).click();
+  await page.locator('#pType').selectOption('Invoice date');
+  await expect(page.locator('#pFormat')).toHaveValue('date');
+  const formats = await page.locator('#pDate option').allTextContents();
+  expect(formats.slice(0, 3)).toEqual(['DD.MM.YYYY', 'YYYY-MM-DD', 'DD/MM/YYYY']);
+  expect(formats).toContain('MM/DD/YYYY');
+  await page.locator('#pDate').selectOption('MM/DD/YYYY');
+  await page.screenshot({ path: path.join(shots, 'partial-configured.png') });
+
+  await page.locator('#pf-grid td.hd', { hasText: 'Origin' }).click();
+  await expect(page.locator('#pType')).toHaveValue('');
+  await page.locator('#pf-grid td.hd', { hasText: 'Note' }).click();
+  await expect(page.locator('#pType')).toHaveValue('');
+  await expect(page.locator('#pf-down')).toBeEnabled();
+  await expect(page.locator('#pf-down')).toHaveText('Generate test output');
+  await page.screenshot({ path: path.join(shots, 'partial-ready.png') });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#pf-down').click();
+  const download = await downloadPromise;
+  const saved = path.join(root, 'test-results', 'partial-test.xlsx');
+  await download.saveAs(saved);
+
+  const book = XLSX.readFile(saved, { cellText: true, cellDates: false });
+  const sheet = book.Sheets[book.SheetNames[0]];
+  const grid = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
+  expect(grid.length).toBe(4);
+  expect(grid[0].map(String)).toEqual(['HS8', 'HS11', 'Amount', 'Invoice date', 'Origin', 'Note']);
+  expect(grid[1].map(String)).toEqual(['000000001234', '00000000012', '1.24', '06/15/2024', 'CN', 'keep-me']);
+  expect(grid[2].map(String)).toEqual(['123456789012', '1234567890123', '12.50', '06/15/2024', 'DE', 'also-keep']);
+  expect(grid[3].map(String)).toEqual(['000000000099', '00084713000', '0.10', '12/01/2024', 'FR', 'last-row']);
+  expect(sheet.A2.t).toBe('s');
+  expect(sheet.B2.t).toBe('s');
+  expect(String(sheet.A2.v)).toBe('000000001234');
+  expect(String(sheet.A3.v)).toBe('123456789012');
+  await page.screenshot({ path: path.join(shots, 'partial-after.png') });
 });
