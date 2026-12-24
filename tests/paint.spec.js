@@ -300,3 +300,118 @@ test('partial profile generates a full test workbook from a real xlsx', async ({
   expect(String(sheet.A3.v)).toBe('123456789012');
   await page.screenshot({ path: path.join(shots, 'partial-after.png') });
 });
+
+async function downloadGrid(page, name) {
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#pf-down').click();
+  const download = await downloadPromise;
+  const saved = path.join(root, 'test-results', name);
+  await download.saveAs(saved);
+  const book = XLSX.readFile(saved, { cellText: true, cellDates: false });
+  return XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { header: 1, raw: false, defval: '' });
+}
+
+test('feedback fixes: mixed dates, arrows, mapping, empty cells, loaded profile', async ({ page }) => {
+  test.setTimeout(120000);
+  fs.mkdirSync(shots, { recursive: true });
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/paint-feedback.xlsx'));
+  await expect(page.locator('#pf-editor')).toBeVisible();
+  await expect(page.locator('#pf-profile-title')).toHaveText('New profile');
+  await page.screenshot({ path: path.join(shots, 'feedback-before.png') });
+
+  const headers = page.locator('#pf-grid td.hd');
+  await expect(headers).toHaveCount(6);
+  await expect(page.locator('#pf-pins .hdl.rel')).toHaveCount(6);
+  await page.screenshot({ path: path.join(shots, 'feedback-arrows.png') });
+
+  await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
+  await page.locator('#pType').selectOption('Tariff number');
+  await expect(page.locator('#pEmpty')).toBeVisible();
+  await page.locator('#pDigits').fill('8');
+  await page.locator('#pDigits').press('Tab');
+
+  await page.locator('#pf-grid td.hd', { hasText: 'Invoice date' }).click();
+  await page.locator('#pType').selectOption('Invoice date');
+  await expect(page.locator('#pEmpty')).toBeVisible();
+  await page.locator('#pDate').selectOption('MM/DD/YYYY');
+
+  let grid = await downloadGrid(page, 'feedback-dates.xlsx');
+  expect(grid.map(row => String(row[1]))).toEqual([
+    'Invoice date', '12/24/2026', '12/24/2026', '12/24/2026', '12/24/2026', '12/24/2026', 'not-a-date',
+  ]);
+  await page.locator('#pDate').selectOption('YYYYMMDD');
+  grid = await downloadGrid(page, 'feedback-dates-ymd.xlsx');
+  expect(String(grid[1][1])).toBe('20261224');
+  expect(String(grid[2][1])).toBe('20261224');
+  expect(String(grid[6][1])).toBe('not-a-date');
+  await page.screenshot({ path: path.join(shots, 'feedback-dates.png') });
+
+  await page.locator('#pf-grid td.hd', { hasText: 'Origin' }).click();
+  await page.locator('#pType').selectOption('Country of origin');
+  await expect(page.locator('#pEmpty')).toBeVisible();
+  await page.locator('#pf-more').locator('summary').click();
+  await expect(page.locator('[data-map="from"]')).toHaveCount(1);
+  await page.locator('[data-map="from"]').nth(0).fill('FR');
+  await page.locator('[data-map="to"]').nth(0).fill('France');
+  await expect(page.locator('[data-map="from"]')).toHaveCount(2);
+  await page.locator('[data-map="from"]').nth(1).fill('DE');
+  await page.locator('[data-map="to"]').nth(1).fill('Germany');
+  await expect(page.locator('[data-map="from"]')).toHaveCount(3);
+  await page.locator('[data-map="from"]').nth(2).fill('CH');
+  await page.locator('[data-map="to"]').nth(2).fill('Switzerland');
+  await expect(page.locator('[data-map="from"]')).toHaveCount(4);
+  await page.screenshot({ path: path.join(shots, 'feedback-mapping.png') });
+
+  await page.locator('#pf-grid td.hd', { hasText: 'Goods' }).click();
+  await page.locator('#pType').selectOption('Goods description');
+  await expect(page.locator('#pEmpty')).toBeVisible();
+  await page.locator('#pEmpty').selectOption('default');
+  await page.locator('#pEmptyValue').fill('N/A');
+
+  await page.locator('#pf-grid td.hd', { hasText: 'Amount' }).click();
+  await page.locator('#pType').selectOption('Value');
+  await expect(page.locator('#pEmpty')).toBeVisible();
+  await page.locator('#pEmpty').selectOption('autonumber');
+
+  await page.locator('#pf-grid td.hd', { hasText: 'Note' }).click();
+  await page.locator('#pType').selectOption('Other');
+  await expect(page.locator('#pEmpty')).toBeVisible();
+  await page.locator('#pEmpty').selectOption('default');
+  await page.locator('#pEmptyValue').fill('none');
+
+  grid = await downloadGrid(page, 'feedback-empty-map.xlsx');
+  expect(String(grid[1][3])).toBe('FRANCE');
+  expect(String(grid[2][3])).toBe('GERMANY');
+  expect(String(grid[3][3])).toBe('SWITZERLAND');
+  expect(String(grid[2][2])).toBe('N/A');
+  expect(String(grid[1][4])).toBe('12.50');
+  expect(String(grid[2][5])).toBe('none');
+  await page.screenshot({ path: path.join(shots, 'feedback-empty.png') });
+
+  await page.locator('#pf-save').click();
+  await expect(page.locator('#pf-dlg-now')).toContainText('This profile');
+  await expect(page.locator('#pf-dlg-now')).toContainText('Tariff');
+  await expect(page.locator('#pf-dlg-saved')).toContainText('None yet');
+  await page.screenshot({ path: path.join(shots, 'feedback-save.png') });
+  await page.locator('#pf-name').fill('FEEDBACK');
+  await page.locator('#pf-dlg-ok').click();
+  await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: FEEDBACK');
+
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/paint-feedback.xlsx'));
+  await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: FEEDBACK');
+  await page.screenshot({ path: path.join(shots, 'feedback-reload.png') });
+  await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
+  await expect(page.locator('#pType')).toHaveValue('Tariff number');
+  await page.locator('#pf-save').click();
+  await expect(page.locator('#pf-dlg-saved')).toContainText('FEEDBACK');
+  await expect(page.locator('#pf-dlg-now')).toContainText('Invoice date');
+  await expect(page.locator('#pf-dlg-now')).toContainText('Tariff number');
+  await page.screenshot({ path: path.join(shots, 'feedback-save-again.png') });
+});

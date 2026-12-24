@@ -488,6 +488,11 @@ body.format-mode .hdr{display:none}
 #ph-format .pf-dlg-in{padding:14px 18px}
 #ph-format dialog .df{padding:12px 18px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--pf-line)}
 #pf-dlg-err{color:#9B1D15;margin-top:8px;font-size:12px;min-height:16px}
+#pf-dlg-saved,#pf-dlg-now{margin-top:12px;font-size:12px;color:#3A3A3C}
+#pf-dlg-saved .t,#pf-dlg-now .t{display:block;font-size:11px;font-weight:600;margin-bottom:5px}
+#pf-dlg-saved ul,#pf-dlg-now ul{margin:0;padding:0 0 0 16px;max-height:140px;overflow:auto}
+#pf-dlg-saved li,#pf-dlg-now li{margin:2px 0}
+#pf-profile-title{font-weight:500}
 #ph-format .grid td.pv-hd,#ph-format .grid th.pv-hd{box-shadow:inset 0 0 0 3px #5B9BF0}
 #ph-format .grid td.pv-dt,#ph-format .grid th.pv-dt{box-shadow:inset 0 0 0 3px #7EB3F0}
 #ph-format .grid td.pv-ig,#ph-format .grid th.pv-ig{box-shadow:inset 0 0 0 3px #9A9AA2}
@@ -545,7 +550,7 @@ body.format-mode .hdr{display:none}
   <div id="pf-editor" hidden>
     <div class="topbar">
       <div class="pf-word">Uni<span>converter</span></div><div class="sep"></div>
-      <div style="font-weight:500">New profile</div>
+      <div id="pf-profile-title">New profile</div>
       <div class="file-pill"><span class="file-ext" id="pf-fext">XLSX</span><span id="pf-fname"></span></div>
       <div class="grow"></div>
       <button class="iconbtn" id="pf-undo" type="button" data-tip="Undo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3A3A3C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 L4 12 L9 17"/><path d="M4 12 H15 A5 5 0 0 1 15 22 H11" transform="translate(0,-5)"/></svg></button>
@@ -585,6 +590,8 @@ body.format-mode .hdr{display:none}
     <div class="pf-dlg-in">
       <label class="t" for="pf-name">Profile name</label>
       <input id="pf-name" type="text" autocomplete="off">
+      <div id="pf-dlg-now"></div>
+      <div id="pf-dlg-saved"></div>
       <div id="pf-dlg-err"></div>
     </div>
     <div class="df">
@@ -5694,7 +5701,8 @@ function ofParsePaintDate(value) {
   if (typeof value === 'number' && Number.isFinite(value)) {
     const asInt = String(Math.trunc(value));
     if (asInt.length === 8) {
-      const ymd = ofValidYMD(asInt.slice(0, 4), asInt.slice(4, 6), asInt.slice(6, 8));
+      const ymd = ofValidYMD(asInt.slice(0, 4), asInt.slice(4, 6), asInt.slice(6, 8))
+        || ofValidYMD(asInt.slice(4, 8), asInt.slice(2, 4), asInt.slice(0, 2));
       if (ymd) return ymd;
     }
     return ofDateFromSerial(value);
@@ -5705,7 +5713,10 @@ function ofParsePaintDate(value) {
   if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s))) return ofValidYMD(m[1], m[2], m[3]);
   if ((m = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(s))) return ofValidYMD(m[1], m[2], m[3]);
   if ((m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(s))) return ofValidYMD(m[1], m[2], m[3]);
-  if ((m = /^(\d{8})$/.exec(s))) return ofValidYMD(s.slice(0, 4), s.slice(4, 6), s.slice(6, 8));
+  if ((m = /^(\d{8})$/.exec(s))) {
+    return ofValidYMD(s.slice(0, 4), s.slice(4, 6), s.slice(6, 8))
+      || ofValidYMD(s.slice(4, 8), s.slice(2, 4), s.slice(0, 2));
+  }
   if ((m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s))) return ofValidYMD(m[3], m[2], m[1]);
   if ((m = /^(\d{1,2})\.(\d{1,2})\.(\d{2})$/.exec(s))) return ofValidYMD(ofExpandYear(m[3]), m[2], m[1]);
   if ((m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(s))) return ofValidYMD(m[3], m[2], m[1]);
@@ -6117,15 +6128,17 @@ function loadWorkbook(wb,name){
   }
   S={name,sheetName:sn,R,C,cells,headers:[],blocks:[],nextId:1,nextBid:1,
      tool:"ptr",openHid:null,hist:[],fut:[],ext:(name.split(".").pop()||"").toUpperCase(),
-     tableStart:-1,tableEnd:-1,headerRow:-1,lastContentRow:0,fresh:new Set()};
+     tableStart:-1,tableEnd:-1,headerRow:-1,lastContentRow:0,fresh:new Set(),profileName:""};
   S.cells.forEach((row,r)=>{if(row)S.lastContentRow=r});
   S.widths=computeWidths();
-  const lay=savedLayout(name);
-  if(lay){S.headers=lay.headers;S.blocks=lay.blocks;S.nextId=lay.nextId;S.nextBid=lay.nextBid;S.tableStart=lay.tableStart;S.tableEnd=lay.tableEnd;S.headerRow=lay.headerRow}
+  const saved=savedProfile(name);
+  const lay=saved&&saved.layout;
+  if(lay){S.headers=lay.headers;S.blocks=lay.blocks;S.nextId=lay.nextId;S.nextBid=lay.nextBid;S.tableStart=lay.tableStart;S.tableEnd=lay.tableEnd;S.headerRow=lay.headerRow;S.profileName=saved.name||""}
   else detect();
   S.hist=[];S.fut=[];
   pf$("pf-landing").hidden=true;pf$("pf-editor").hidden=false;
   pf$("pf-fname").textContent=name;pf$("pf-fext").textContent=S.ext;
+  showProfileTitle();
   renderAll();
 }
 function loadFile(file){
@@ -6515,7 +6528,7 @@ function placeRelPins(){
         if(prev!==null&&prev+1>=q.r1&&prev+1<=q.r2){const bb=g.getBoundingClientRect();if(bottom===null||bb.bottom>bottom)bottom=bb.bottom;if(top===null||bb.top<top)top=bb.top}
       }
       if(bottom===null)continue;
-      const key=b.id;
+      const key=c;
       const prev=groups.get(key);
       if(!prev||px.right>prev.right)groups.set(key,{bid:b.id,bottom,right:px.right,left:px.left,kind:b.kind});
     }}
@@ -6643,14 +6656,14 @@ function renderPanel(){
       ${OF_PAINT_DATE_FORMATS.map(f=>`<option ${sh.dateFormat===f?"selected":""}>${f}</option>`).join("")}</select></div>`:""}
     ${!sh.type?"":codeLike?`<div class="fld"><label class="radio"><input type="checkbox" id="pZeros" ${sh.zeros?"checked":""}> Leading zeros</label>
       ${sh.zeros?`<select id="pPad"><option value="8" ${Number(sh.padTo)!==10?"selected":""}>8 digits</option><option value="10" ${Number(sh.padTo)===10?"selected":""}>10 digits</option></select>`:""}</div>`:""}
-    ${!sh.type?"":`<details id="pf-more" ${moreOpen?"open":""}><summary>More</summary>
-      ${format==="text"?`<label class="radio"><input type="checkbox" id="pStrip" ${sh.strip?"checked":""}> Remove accents</label>
-      <label class="radio"><input type="checkbox" id="pUpper" ${sh.upper?"checked":""}> Uppercase</label>`:""}
-      <div class="fld"><label class="t">If empty</label><select id="pEmpty">
+    ${!sh.type?"":`<div class="fld"><label class="t">If empty</label><select id="pEmpty">
         <option value="blank" ${sh.empty!=="default"&&sh.empty!=="autonumber"?"selected":""}>Leave blank</option>
         <option value="default" ${sh.empty==="default"?"selected":""}>Default value</option>
         <option value="autonumber" ${sh.empty==="autonumber"?"selected":""}>Auto-number 1, 2, 3</option></select>
-        ${sh.empty==="default"?`<input type="text" id="pEmptyValue" value="${esc(sh.emptyValue||"")}" placeholder="Default value">`:""}</div>
+        ${sh.empty==="default"?`<input type="text" id="pEmptyValue" value="${esc(sh.emptyValue||"")}" placeholder="Default value">`:""}</div>`}
+    ${!sh.type?"":`<details id="pf-more" ${moreOpen?"open":""}><summary>More</summary>
+      ${format==="text"?`<label class="radio"><input type="checkbox" id="pStrip" ${sh.strip?"checked":""}> Remove accents</label>
+      <label class="radio"><input type="checkbox" id="pUpper" ${sh.upper?"checked":""}> Uppercase</label>`:""}
       <div class="fld"><label class="t">Grouping</label><select id="pGroup">
         <option value="group" ${sh.group==="group"?"selected":""}>Group key</option>
         <option value="sum" ${sh.group==="sum"?"selected":""}>Sum</option>
@@ -6945,7 +6958,17 @@ pf$("pf-panel").addEventListener("input",e=>{
   else if(e.target.id==="pDec")sh.decimals=Math.max(0,Math.min(6,Number(e.target.value)||0));
   else if(e.target.id==="pDigits"){const n=Math.round(Number(e.target.value));if(Number.isFinite(n)&&n>=1)sh.digits=Math.min(20,n)}
   else if(e.target.id==="pEmptyValue")sh.emptyValue=e.target.value;
-  else if(e.target.dataset.map)readMap(sh);
+  else if(e.target.dataset.map){
+    readMap(sh);
+    const last=sh.map[sh.map.length-1];
+    if(last&&last.from&&last.to&&pf$("pf-panel").querySelectorAll("[data-map='from']").length===sh.map.length){
+      const i=sh.map.length;
+      const row=document.createElement("div");
+      row.className="row2";
+      row.innerHTML=`<input type="text" data-map="from" data-i="${i}" value="" placeholder="From"><input type="text" data-map="to" data-i="${i}" value="" placeholder="To">`;
+      e.target.closest(".fld").appendChild(row);
+    }
+  }
 });
 pf$("pf-other").onclick=()=>{pf$("pf-editor").hidden=true;pf$("pf-landing").hidden=false;pf$("pf-file").value=""};
 pf$("pf-back").onclick=()=>closeFormatBuilder();
@@ -6954,12 +6977,36 @@ function formatOpen(){const ph=document.getElementById("ph-format");return !!(ph
 ["dragenter","dragover"].forEach(ev=>window.addEventListener(ev,e=>{if(!formatOpen())return;e.preventDefault();if(!pf$("pf-landing").hidden)pf$("pf-drop").classList.add("over")}));
 ["dragleave","drop"].forEach(ev=>window.addEventListener(ev,e=>{if(!formatOpen())return;e.preventDefault();pf$("pf-drop").classList.remove("over")}));
 window.addEventListener("drop",e=>{if(!formatOpen())return;const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)loadFile(f)});
-function savedLayout(name){
+function savedProfile(name){
   try{
     const list=loadOutputFormats();
-    const hit=list.find(p=>p.layout&&p.layout.file===name);
-    return hit?hit.layout:null;
+    return list.find(p=>p.layout&&p.layout.file===name)||null;
   }catch(e){return null}
+}
+function savedLayout(name){
+  const hit=savedProfile(name);
+  return hit?hit.layout:null;
+}
+function showProfileTitle(){
+  const el=pf$("pf-profile-title");
+  if(!el)return;
+  el.textContent=S&&S.profileName?("Loaded profile: "+S.profileName):"New profile";
+}
+function profileSummaryLines(profile){
+  const cols=(profile&&profile.columns)||[];
+  if(!cols.length)return ["No typed column yet"];
+  return cols.map(col=>{
+    const paint=col.options&&col.options.paint||{};
+    const known=OF_FIELD_TYPES.find(t=>t.id===col.type);
+    const bits=[col.header||col.col, known?known.label:(col.type||"")];
+    if(col.type==="metier-tarifnr")bits.push((paint.digits||8)+" digits");
+    else if(paint.outFormat==="date")bits.push(paint.dateFormat||"DD.MM.YYYY");
+    else if(paint.outFormat==="number")bits.push((paint.decimals||0)+" decimals");
+    if(paint.empty==="default")bits.push("empty → "+(paint.emptyValue||""));
+    else if(paint.empty==="autonumber")bits.push("empty → 1, 2, 3");
+    if(Array.isArray(paint.map)&&paint.map.length)bits.push(paint.map.length+" mapping"+(paint.map.length===1?"":"s"));
+    return bits.filter(Boolean).join(" · ");
+  });
 }
 const PF_TYPE={};
 OF_FIELD_TYPES.forEach(t=>{PF_TYPE[t.label]=t.id});
@@ -7012,7 +7059,13 @@ function pfToEngine(profileName){
 function openSave(){
   const err=pf$("pf-dlg-err");err.textContent="";
   const input=pf$("pf-name");
-  if(!input.value)input.value=String(S.name||"profile").replace(/\.[^.]+$/,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"").toUpperCase()||"PROFILE";
+  if(!input.value)input.value=S.profileName||String(S.name||"profile").replace(/\.[^.]+$/,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"").toUpperCase()||"PROFILE";
+  const draft=pfToEngine(input.value||"PROFILE");
+  pf$("pf-dlg-now").innerHTML=`<span class="t">This profile</span><ul>${profileSummaryLines(draft).map(line=>`<li>${esc(line)}</li>`).join("")}</ul>`;
+  const saved=loadOutputFormats();
+  pf$("pf-dlg-saved").innerHTML=saved.length
+    ?`<span class="t">Already saved</span><ul>${saved.map(item=>`<li>${esc(item.name)}${item.layout&&item.layout.file?" · "+esc(item.layout.file):""}</li>`).join("")}</ul>`
+    :`<span class="t">Already saved</span><div>None yet</div>`;
   pf$("pf-dlg").showModal();
 }
 function confirmSave(){
@@ -7021,6 +7074,8 @@ function confirmSave(){
   if(!name){err.textContent="A profile needs a name.";return}
   const saved=saveOutputFormat(pfToEngine(name));
   if(!saved.ok){err.textContent=saved.errors[0]||"This profile cannot be saved.";return}
+  S.profileName=name;
+  showProfileTitle();
   pf$("pf-dlg").close();
 }
 function openFormatBuilder(){

@@ -172,6 +172,48 @@ test('painted dates use every listed format, with the three original choices fir
   }
 });
 
+test('a mixed date column is rewritten in the chosen format and an unreadable value stays', () => {
+  const w = loadApp();
+  assert.equal(w.ofPaintDate('24/12/2026', 'MM/DD/YYYY'), '12/24/2026');
+  assert.equal(w.ofPaintDate('24122026', 'MM/DD/YYYY'), '12/24/2026');
+  assert.equal(w.ofPaintDate(24122026, 'YYYYMMDD'), '20261224');
+  assert.equal(w.ofPaintDate('20261224', 'DD.MM.YYYY'), '24.12.2026');
+  assert.equal(w.ofPaintDate('not-a-date', 'MM/DD/YYYY'), 'not-a-date');
+  assert.equal(w.ofPaintDate('99999999', 'MM/DD/YYYY'), '99999999');
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Tariff', 'Invoice date', 'Origin'],
+    ['1234', '24/12/2026', 'FR'],
+    ['99', '24122026', 'DE'],
+    ['55', 'not-a-date', 'CH'],
+  ]);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, 'Lines');
+  w.pfPaint.loadWorkbook(book, 'mixed-dates.xlsx');
+  const state = w.pfPaint.state();
+  const tariff = state.headers.find(h => h.label === 'Tariff');
+  tariff.type = 'Tariff number';
+  tariff.digits = 8;
+  tariff.zeros = true;
+  const date = state.headers.find(h => h.label === 'Invoice date');
+  date.type = 'Invoice date';
+  date.outFormat = 'date';
+  date.dateFormat = 'MM/DD/YYYY';
+  const rows = w.pfPaint.buildOutput();
+  assert.equal(String(rows[1][1]), '12/24/2026');
+  assert.equal(String(rows[2][1]), '12/24/2026');
+  assert.equal(String(rows[3][1]), 'not-a-date');
+});
+
+test('if empty and several mapping rules apply to more than goods description', () => {
+  assert.equal(paintOf('metier-tarifnr', '', { digits: 8, empty: 'default', emptyValue: '00000000' }).value, '00000000');
+  assert.equal(paintOf('metier-value', '', { outFormat: 'number', decimals: 2, empty: 'autonumber' }, 2).value, '3');
+  assert.equal(paintOf('metier-origins', '', { empty: 'default', emptyValue: 'XX' }).value, 'XX');
+  assert.equal(paintOf('metier-invoice-date', '', { outFormat: 'date', empty: 'default', emptyValue: '24/12/2026', dateFormat: 'YYYYMMDD' }).value, '20261224');
+  assert.equal(paintOf('metier-origins', 'FR', { map: [{ from: 'FR', to: 'France' }, { from: 'DE', to: 'Germany' }, { from: 'CH', to: 'Switzerland' }] }).value, 'France');
+  assert.equal(paintOf('metier-origins', 'DE', { map: [{ from: 'FR', to: 'France' }, { from: 'DE', to: 'Germany' }, { from: 'CH', to: 'Switzerland' }] }).value, 'Germany');
+  assert.equal(paintOf('metier-origins', 'CH', { map: [{ from: 'FR', to: 'France' }, { from: 'DE', to: 'Germany' }, { from: 'CH', to: 'Switzerland' }] }).value, 'Switzerland');
+});
+
 test('a partial painted profile converts every sample row and keeps duplicate types apart', () => {
   const w = loadApp();
   const sheet = XLSX.utils.aoa_to_sheet([
