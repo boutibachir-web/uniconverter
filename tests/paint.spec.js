@@ -415,3 +415,127 @@ test('feedback fixes: mixed dates, arrows, mapping, empty cells, loaded profile'
   await expect(page.locator('#pf-dlg-now')).toContainText('Tariff number');
   await page.screenshot({ path: path.join(shots, 'feedback-save-again.png') });
 });
+
+test('save a profile file, open it, open a browser profile, reject a broken file', async ({ page }) => {
+  test.setTimeout(120000);
+  fs.mkdirSync(shots, { recursive: true });
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await expect(page.locator('#pf-open')).toBeVisible();
+  await expect(page.locator('#pf-saved')).toContainText('None yet');
+  await page.screenshot({ path: path.join(shots, 'open-landing-before.png') });
+
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/paint-feedback.xlsx'));
+  await expect(page.locator('#pf-editor')).toBeVisible();
+  await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
+  await page.locator('#pType').selectOption('Tariff number');
+  await page.locator('#pDigits').fill('11');
+  await page.locator('#pDigits').press('Tab');
+  await page.locator('#pf-grid td.hd', { hasText: 'Invoice date' }).click();
+  await page.locator('#pType').selectOption('Invoice date');
+  await page.locator('#pDate').selectOption('MM/DD/YYYY');
+  await page.locator('#pf-grid td.hd', { hasText: 'Origin' }).click();
+  await page.locator('#pType').selectOption('Country of origin');
+  await page.locator('#pf-more').locator('summary').click();
+  await page.locator('[data-map="from"]').first().fill('FR');
+  await page.locator('[data-map="to"]').first().fill('France');
+  await page.locator('#pf-grid td.hd', { hasText: 'Goods' }).click();
+  await page.locator('#pType').selectOption('Goods description');
+  await page.locator('#pf-grid td.hd', { hasText: 'Amount' }).click();
+  await page.locator('#pType').selectOption('Value');
+  await page.locator('#pf-grid td.hd', { hasText: 'Note' }).click();
+  await page.locator('#pType').selectOption('Other');
+  await expect(page.locator('#pf-save')).toBeEnabled();
+  await page.screenshot({ path: path.join(shots, 'open-painted.png') });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#pf-save').click();
+  await page.locator('#pf-name').fill('OPENME');
+  await page.locator('#pf-dlg-ok').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('OPENME.ucprofile.json');
+  const savedFile = path.join(root, 'test-results', 'OPENME.ucprofile.json');
+  await download.saveAs(savedFile);
+  const packed = JSON.parse(fs.readFileSync(savedFile, 'utf8'));
+  expect(packed.name).toBe('OPENME');
+  expect(packed.layout.cells.length).toBeGreaterThan(0);
+  await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: OPENME');
+  await page.screenshot({ path: path.join(shots, 'open-saved.png') });
+
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await expect(page.locator('#pf-saved')).toContainText('OPENME');
+  await page.screenshot({ path: path.join(shots, 'open-landing-saved.png') });
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('#pf-open').click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles(savedFile);
+  await expect(page.locator('#pf-editor')).toBeVisible();
+  await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: OPENME');
+  await expect(page.locator('#pf-grid td.hd', { hasText: 'Tariff' })).toBeVisible();
+  await expect(page.locator('#pf-grid')).toContainText('24/12/2026');
+  await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
+  await expect(page.locator('#pType')).toHaveValue('Tariff number');
+  await expect(page.locator('#pDigits')).toHaveValue('11');
+  await page.locator('#pf-grid td.hd', { hasText: 'Invoice date' }).click();
+  await expect(page.locator('#pDate')).toHaveValue('MM/DD/YYYY');
+  await page.locator('#pf-grid td.hd', { hasText: 'Origin' }).click();
+  await page.locator('#pf-more').locator('summary').click();
+  await expect(page.locator('[data-map="to"]').first()).toHaveValue('France');
+  await page.screenshot({ path: path.join(shots, 'open-from-file.png') });
+
+  await page.locator('#pEmpty').selectOption('default');
+  await page.locator('#pEmptyValue').fill('XX');
+  const downloadAgain = page.waitForEvent('download');
+  await page.locator('#pf-save').click();
+  await page.locator('#pf-dlg-ok').click();
+  await downloadAgain;
+  await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: OPENME');
+  await page.screenshot({ path: path.join(shots, 'open-saved-again.png') });
+
+  await page.locator('#pf-other').click();
+  await expect(page.locator('#pf-landing')).toBeVisible();
+  await page.locator('#pf-saved button', { hasText: 'OPENME' }).click();
+  await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: OPENME');
+  await page.locator('#pf-grid td.hd', { hasText: 'Origin' }).click();
+  await expect(page.locator('#pEmptyValue')).toHaveValue('XX');
+  if (!(await page.locator('#pf-more').evaluate(el => el.open))) {
+    await page.locator('#pf-more').locator('summary').click();
+  }
+  await expect(page.locator('[data-map="to"]').first()).toHaveValue('France');
+  await page.screenshot({ path: path.join(shots, 'open-from-list.png') });
+
+  await page.locator('#pf-other').click();
+  const broken = path.join(root, 'test-results', 'broken.ucprofile.json');
+  fs.writeFileSync(broken, '{');
+  const brokenChooserPromise = page.waitForEvent('filechooser');
+  await page.locator('#pf-open').click();
+  const brokenChooser = await brokenChooserPromise;
+  await brokenChooser.setFiles(broken);
+  await expect(page.locator('#pf-open-err')).toHaveText('This file is not valid JSON.');
+  await expect(page.locator('#pf-landing')).toBeVisible();
+  await expect(page.locator('#pf-editor')).toBeHidden();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ld_output_formats_v1') || '[]'));
+  expect(stored).toHaveLength(1);
+  expect(stored[0].name).toBe('OPENME');
+  await page.screenshot({ path: path.join(shots, 'open-broken.png') });
+
+  await page.evaluate(() => {
+    const list = JSON.parse(localStorage.getItem('ld_output_formats_v1') || '[]');
+    delete list[0].layout.cells;
+    delete list[0].layout.R;
+    delete list[0].layout.C;
+    localStorage.setItem('ld_output_formats_v1', JSON.stringify(list));
+  });
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/paint-feedback.xlsx'));
+  await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: OPENME');
+  await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
+  await expect(page.locator('#pDigits')).toHaveValue('11');
+  await expect(page.locator('#pf-save')).toBeEnabled();
+  await page.screenshot({ path: path.join(shots, 'open-old-profile.png') });
+});
