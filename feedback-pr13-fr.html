@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniConverter : fiche de test des PR #11 et #13</title>
+<style>
+:root {
+  --bg: #f2f2f7;
+  --card: #fff;
+  --text: #1c1c1e;
+  --muted: #636366;
+  --faint: #8e8e93;
+  --line: rgba(0, 0, 0, .1);
+  --works: #157a32;
+  --broken: #c42318;
+  --mixed: #8a4b00;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+.wrap { max-width: 820px; margin: 0 auto; padding: 32px 20px 72px; }
+h1 { font-size: 22px; line-height: 1.25; letter-spacing: -.02em; margin: 0 0 14px; font-weight: 700; }
+.lead { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.links a {
+  color: #007aff;
+  background: var(--card);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 12px;
+}
+.links a:hover { background: #f7f7fa; }
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 -20px;
+  padding: 10px 20px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.progress { font-weight: 700; font-variant-numeric: tabular-nums; }
+.counts { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.reset {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--faint);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 6px 2px;
+}
+.reset:hover { color: var(--text); text-decoration: underline; }
+.meter { flex-basis: 100%; height: 4px; background: rgba(0, 0, 0, .08); border-radius: 99px; overflow: hidden; }
+.meter span { display: block; height: 100%; width: 0; background: var(--text); border-radius: 99px; }
+.group { margin-top: 26px; }
+h2 { font-size: 16px; margin: 0 0 10px; letter-spacing: -.01em; }
+.items { list-style: none; margin: 0; padding: 0; }
+.item {
+  background: var(--card);
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 14px;
+  padding: 12px 14px 12px 12px;
+  margin: 0 0 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+  scroll-margin-top: 88px;
+}
+.item.is-works { border-left-color: var(--works); }
+.item.is-broken { border-left-color: var(--broken); }
+.item.is-mixed { border-left-color: var(--mixed); }
+.top {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+.num { color: var(--faint); font-variant-numeric: tabular-nums; font-size: 13px; padding-top: 2px; }
+.sentence { margin: 0; }
+.zone {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+  background: #ececf1;
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+.choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px calc(1.5rem + 8px); }
+.choices button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #d1d1d6;
+  background: #fff;
+  color: #3a3a3c;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.choices button:hover { background: #f2f2f7; }
+.choices button[aria-pressed="true"] { color: #fff; border-color: transparent; }
+.choices button[data-status="works"][aria-pressed="true"] { background: var(--works); }
+.choices button[data-status="broken"][aria-pressed="true"] { background: var(--broken); }
+.choices button[data-status="mixed"][aria-pressed="true"] { background: var(--mixed); }
+.choices button:focus-visible, .btn:focus-visible, .reset:focus-visible, .note:focus, textarea:focus, summary:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+}
+.note, textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafafa;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+}
+.note { margin-left: calc(1.5rem + 8px); width: calc(100% - 1.5rem - 8px); }
+.note:focus, textarea:focus { background: #fff; border-color: #007aff; }
+.suggest { margin-top: 28px; }
+textarea { min-height: 120px; resize: vertical; display: block; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.primary { background: var(--text); color: #fff; border: none; }
+.primary:hover { background: #000; }
+.ghost { background: #fff; color: var(--text); border: 1px solid var(--line); }
+.ghost:hover { background: #f7f7fa; }
+.hint { margin: 10px 0 0; color: var(--faint); font-size: 13px; }
+#confirm { margin: 8px 0 0; font-weight: 600; }
+#confirm.ok { color: var(--works); }
+#confirm.bad { color: var(--broken); }
+details { margin-top: 18px; }
+summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; }
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--card);
+  border-radius: 14px;
+  padding: 14px;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  margin: 10px 0 0;
+}
+noscript p {
+  background: #fff4e5;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+@media (max-width: 640px) {
+  .top { grid-template-columns: 1.5rem minmax(0, 1fr); }
+  .zone { grid-column: 2; justify-self: start; }
+  .choices, .note { margin-left: 0; width: 100%; }
+  .primary { flex: 1 1 100%; }
+}
+</style>
+<style>
+.prep { background: #fff; border-radius: 14px; padding: 12px 16px; margin: 0 0 16px; font-size: 14px; }
+.prep ul { margin: 4px 0 10px; padding-left: 20px; }
+.sentence { font-weight: 600; }
+.steps { margin: 8px 0 4px calc(1.5rem + 8px); font-size: 14px; }
+.steps .lbl { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-top: 6px; }
+.steps ol { margin: 2px 0 4px; padding-left: 20px; }
+.steps .expect { margin: 2px 0 0; background: #eef6ff; border-radius: 8px; padding: 6px 10px; }
+@media (max-width: 640px) { .steps { margin-left: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>UniConverter : fiche de test des PR #11 et #13</h1>
+    <p class="lead">La PR #13 contient tout ce qu'il y a dans la PR #11, plus tes 3 demandes (chiffres tarifaires tapés, plus de formats de date, fichier test complet). <strong>Il suffit donc de tester le lien de la PR #13.</strong> Pour chaque scénario, suis les étapes, regarde le résultat attendu, puis clique « Ça marche », « En partie » ou « Ne marche pas ». Ajoute une remarque si besoin. À la fin, clique « Copier le résumé » et colle-le dans le chat ou renvoie-le par email.</p>
+    <nav class="links">
+      <a href="https://raw.githack.com/boutibachir-web/uniconverter/cursor/paint-test-output-965b/index.html" target="_blank" rel="noopener noreferrer">Ouvrir l'outil à tester (PR #13)</a>
+      <a href="https://github.com/boutibachir-web/uniconverter/pull/13" target="_blank" rel="noopener noreferrer">PR #13 sur GitHub</a>
+      <a href="https://github.com/boutibachir-web/uniconverter/pull/11" target="_blank" rel="noopener noreferrer">PR #11 sur GitHub</a>
+    </nav>
+    <div class="prep">
+      <strong>Avant de commencer, prépare :</strong>
+      <ul>
+        <li>un vrai fichier Excel client (.xlsx) avec plusieurs lignes ;</li>
+        <li>si possible, un fichier où une colonne de code tarifaire a des codes qui commencent par 0, et une colonne de dates.</li>
+      </ul>
+      <strong>Comment lire un scénario :</strong> « À faire » dit exactement où cliquer. « Résultat attendu » dit ce que tu dois voir dans le fichier généré. Les mots en anglais sont les libellés de l'outil, qui reste en anglais.
+    </div>
+  </header>
+
+  <div class="bar">
+    <div id="progress" class="progress">0 / 16 vérifiés</div>
+    <div id="counts" class="counts">Ça marche 0 · En partie 0 · Ne marche pas 0</div>
+    <button type="button" id="reset" class="reset">Tout effacer</button>
+    <div class="meter" aria-hidden="true"><span id="meter-fill"></span></div>
+  </div>
+
+  <noscript><p>Active JavaScript pour utiliser la fiche. Tes réponses restent dans ce navigateur.</p></noscript>
+  <div id="checklist"></div>
+
+  <section class="suggest">
+    <h2>Remarques générales et idées</h2>
+    <textarea id="suggestions" placeholder="Ce qui n'est pas clair, ce qui manque, ce que tu veux ensuite..."></textarea>
+  </section>
+
+  <div id="actions">
+    <div class="actions">
+      <button type="button" id="copy" class="btn primary">Copier le résumé</button>
+      <a id="email" class="btn ghost" href="mailto:">Préparer un email avec le résumé</a>
+      <button type="button" id="send" class="btn ghost">Copier et ouvrir la PR #13</button>
+    </div>
+    <p class="hint">Tes réponses sont gardées dans ce navigateur, même si tu fermes la page. Le plus simple : copie le résumé et colle-le dans le chat avec UniConverter.</p>
+    <p id="confirm" role="status" hidden></p>
+  </div>
+
+  <details id="preview-block">
+    <summary>Voir le résumé</summary>
+    <pre id="preview"></pre>
+  </details>
+</div>
+<script>
+(function () {
+  var STORAGE_KEY = 'uniconverter_feedback_fr_pr13';
+  var PR_COMMENT_URL = 'https://github.com/boutibachir-web/uniconverter/pull/13#issuecomment-new';
+  var MAIL = 'bouti.bachir@gmail.com';
+  var TITLE = 'UniConverter : retour de test des PR #11 et #13';
+  var STATUSES = ['works', 'mixed', 'broken'];
+  var LABELS = { works: 'Ça marche', mixed: 'En partie', broken: 'Ne marche pas' };
+  var SECTIONS = [
+    {
+      title: 'A. Créer un profil (PR #11)',
+      items: [
+        { id: 1, text: 'Le fichier modèle s\'affiche comme l\'original',
+          steps: ['Ouvre le lien « Ouvrir l\'outil à tester (PR #13) ».', 'Va dans « Create output profile ».', 'Dépose ton fichier Excel client.'],
+          expect: 'Le tableau affiché ressemble à ton fichier Excel (mêmes colonnes, mêmes valeurs). La ligne des en-têtes est bien reconnue.' },
+        { id: 2, text: 'Aucun type n\'est choisi à l\'avance',
+          steps: ['Juste après avoir déposé le fichier, regarde chaque colonne.'],
+          expect: 'Aucune colonne n\'a de type déjà attribué. C\'est toi qui choisis chaque type à la main.' },
+        { id: 3, text: 'Attribuer un type à une colonne à la souris est simple',
+          steps: ['Clique sur l\'en-tête d\'une colonne.', 'Choisis son type dans la liste (par exemple « Goods description »).', 'Fais pareil pour 2 ou 3 autres colonnes.'],
+          expect: 'On comprend tout de suite où cliquer et quel type est choisi pour chaque colonne. Les 16 types sont proposés.' },
+        { id: 4, text: 'Deux colonnes peuvent avoir le même type',
+          steps: ['Donne le type « Tariff number » à deux colonnes différentes.', 'Mets 8 chiffres sur la première et 11 sur la deuxième.', 'Clique « Generate test output » et ouvre le fichier téléchargé.'],
+          expect: 'Les deux colonnes restent séparées. La première a des codes de 8 chiffres, la deuxième de 11 chiffres.' }
+      ]
+    },
+    {
+      title: 'B. Tes 3 demandes après le test de la PR #11 (PR #13)',
+      items: [
+        { id: 5, text: 'Le nombre de chiffres du code tarifaire se tape à la main',
+          steps: ['Clique sur l\'en-tête d\'une colonne de code tarifaire et choisis « Tariff number ».', 'Dans le champ du nombre de chiffres, tape 12 au clavier (il n\'y a plus de liste 6/8/10/11).', 'Vérifie que la case « Restore missing leading zeros » est cochée.', 'Clique « Generate test output » et ouvre le fichier téléchargé.'],
+          expect: 'Tu peux taper n\'importe quel nombre entre 1 et 20. Dans le fichier généré, les codes ont 12 chiffres : les zéros manquants sont ajoutés devant (exemple : 17049041 devient 000017049041). Un code déjà plus long que 12 chiffres n\'est pas coupé. Les codes sont du texte, donc les zéros restent visibles.' },
+        { id: 6, text: 'Il y a plus de formats de date',
+          steps: ['Donne le type date (« Invoice date ») à une colonne de dates.', 'Ouvre la liste des formats de date.'],
+          expect: 'En haut de la liste : DD.MM.YYYY, YYYY-MM-DD, DD/MM/YYYY. Ensuite : MM/DD/YYYY, DD-MM-YYYY, YYYY.MM.DD, YYYY/MM/DD, DD.MM.YY, DD/MM/YY, YYYYMMDD.' },
+        { id: 7, text: 'Les dates sortent dans le format choisi',
+          steps: ['Sur la même colonne, choisis MM/DD/YYYY.', 'Clique « Generate test output » et ouvre le fichier.', 'Recommence avec un autre format, par exemple YYYYMMDD.'],
+          expect: 'Chaque date est écrite dans le format choisi (exemple : le 24 décembre 2026 devient 12/24/2026, puis 20261224).' },
+        { id: 8, text: 'Le fichier test sort en entier, même si tout n\'est pas configuré',
+          steps: ['Donne un type à seulement 1 ou 2 colonnes.', 'Laisse les autres colonnes sans type.', 'Clique « Generate test output ».', 'Ouvre le fichier .xlsx téléchargé.'],
+          expect: 'Le fichier contient toutes les lignes et toutes les colonnes de ton fichier. Les colonnes configurées sont transformées selon leurs réglages. Les colonnes sans type gardent leurs valeurs d\'origine.' }
+      ]
+    },
+    {
+      title: 'C. Réglages des colonnes et résultat (PR #11)',
+      items: [
+        { id: 9, text: 'Nombre avec décimales',
+          steps: ['Clique sur l\'en-tête d\'une colonne de montant ou de poids et choisis son type (par exemple « Value »).', 'Dans « Output format », choisis « Number ».', 'Dans « Decimals », mets 2.', 'Clique « Generate test output » et ouvre le fichier.'],
+          expect: 'Les valeurs sont arrondies à 2 décimales (exemple : 12,5 devient 12.50).' },
+        { id: 10, text: 'Nombre écrit avec virgule ou espace',
+          steps: ['Si ton fichier a des nombres comme « 1 234,56 », utilise cette colonne comme colonne nombre.', 'Génère le fichier test.'],
+          expect: 'Le nombre est bien lu et arrondi. Aucune cellule n\'affiche une erreur.' },
+        { id: 11, text: 'Nettoyage du texte',
+          steps: ['Sur une colonne de texte (par exemple la description), active « Strip accents » et « Uppercase ».', 'Génère le fichier test.'],
+          expect: 'Le texte sort en majuscules et sans accents (exemple : « Café crème » devient « CAFE CREME »).' },
+        { id: 12, text: 'Correspondance de valeurs',
+          steps: ['Sur une colonne, ajoute une correspondance, par exemple FR devient France.', 'Génère le fichier test.'],
+          expect: 'Dans le fichier généré, FR est remplacé par France.' },
+        { id: 13, text: 'Cellules vides',
+          steps: ['Choisis une colonne qui a au moins une cellule vide.', 'Essaie tour à tour les 3 règles pour les cellules vides : laisser vide, valeur par défaut, numérotation automatique 1, 2, 3...', 'Génère le fichier test après chaque essai.'],
+          expect: 'Chaque règle remplit (ou laisse) la cellule vide comme prévu.' },
+        { id: 14, text: 'Première ligne seulement',
+          steps: ['Sur une colonne, coche « First row only ».', 'Génère le fichier test.'],
+          expect: 'Seule la première ligne de données est remplie dans cette colonne. Les lignes suivantes restent vides.' }
+      ]
+    },
+    {
+      title: 'D. Enregistrer et ne rien casser',
+      items: [
+        { id: 15, text: 'Le profil est gardé après rechargement',
+          steps: ['Enregistre le profil avec un nom.', 'Recharge la page (F5).', 'Rouvre le profil enregistré.'],
+          expect: 'Tous les réglages sont encore là : types, nombre de chiffres, formats de date, décimales.' },
+        { id: 16, text: 'Les conversions Suisse et Allemagne n\'ont pas changé',
+          steps: ['Fais une conversion Suisse (CH) habituelle.', 'Fais une conversion Allemagne (DE) habituelle.'],
+          expect: 'Les fichiers obtenus sont identiques à ceux d\'avant ces PR.' }
+      ]
+    },
+    {
+      title: 'E. Facilité d\'utilisation',
+      items: [
+        { id: 17, text: 'Le parcours est clair sans explication',
+          steps: ['Refais la création d\'un profil du début à la fin, sans relire cette fiche.'],
+          expect: 'À chaque étape, tu sais quoi faire ensuite. Note ici tout ce qui t\'a fait hésiter.' }
+      ]
+    }
+  ];
+
+  function allItems() {
+    var list = [];
+    SECTIONS.forEach(function (s) { s.items.forEach(function (i) { list.push(i); }); });
+    return list;
+  }
+  function emptyState() {
+    var items = {};
+    allItems().forEach(function (i) { items[String(i.id)] = { status: '', comment: '' }; });
+    return { items: items, suggestions: '' };
+  }
+  function load() {
+    var next = emptyState();
+    try {
+      var data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (!data || typeof data !== 'object') return next;
+      if (typeof data.suggestions === 'string') next.suggestions = data.suggestions;
+      var saved = data.items || {};
+      allItems().forEach(function (i) {
+        var row = saved[String(i.id)];
+        if (!row || typeof row !== 'object') return;
+        if (STATUSES.indexOf(row.status) !== -1) next.items[String(i.id)].status = row.status;
+        if (typeof row.comment === 'string') next.items[String(i.id)].comment = row.comment;
+      });
+    } catch (e) {}
+    return next;
+  }
+  var state = load();
+  function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+
+  function tally() {
+    var c = { checked: 0, works: 0, broken: 0, mixed: 0 };
+    allItems().forEach(function (i) {
+      var s = state.items[String(i.id)].status;
+      if (STATUSES.indexOf(s) === -1) return;
+      c.checked++; c[s]++;
+    });
+    c.unanswered = allItems().length - c.checked;
+    return c;
+  }
+  function buildMarkdown() {
+    var c = tally(), total = allItems().length;
+    var lines = ['# ' + TITLE, '', 'Vérifiés : ' + c.checked + ' / ' + total, 'Ça marche : ' + c.works, 'En partie : ' + c.mixed, 'Ne marche pas : ' + c.broken, 'Sans réponse : ' + c.unanswered, ''];
+    SECTIONS.forEach(function (s) {
+      var answered = s.items.filter(function (i) { return state.items[String(i.id)].status; });
+      if (!answered.length) return;
+      lines.push('## ' + s.title, '');
+      answered.forEach(function (i) {
+        var row = state.items[String(i.id)];
+        lines.push('- **' + LABELS[row.status] + '** : ' + i.id + '. ' + i.text);
+        var note = row.comment.trim().replace(/\s+/g, ' ');
+        if (note) lines.push('  - ' + note);
+      });
+      lines.push('');
+    });
+    lines.push('## Remarques générales et idées', '', state.suggestions.trim() || 'Aucune.', '');
+    return lines.join('\n');
+  }
+  function updateChrome() {
+    var c = tally(), total = allItems().length;
+    document.getElementById('progress').textContent = c.checked + ' / ' + total + ' vérifiés';
+    document.getElementById('counts').textContent = 'Ça marche ' + c.works + ' · En partie ' + c.mixed + ' · Ne marche pas ' + c.broken;
+    document.getElementById('meter-fill').style.width = (c.checked / total) * 100 + '%';
+    var md = buildMarkdown();
+    document.getElementById('preview').textContent = md;
+    document.getElementById('email').setAttribute('href', 'mailto:' + MAIL + '?subject=' + encodeURIComponent(TITLE) + '&body=' + encodeURIComponent(md));
+  }
+  function syncItem(id, setComment) {
+    var el = document.querySelector('[data-item="' + id + '"]');
+    var row = state.items[String(id)];
+    el.classList.remove('is-works', 'is-broken', 'is-mixed');
+    if (row.status) el.classList.add('is-' + row.status);
+    el.querySelectorAll('[data-status]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === row.status ? 'true' : 'false'); });
+    if (setComment) { var inp = el.querySelector('input.note'); if (inp.value !== row.comment) inp.value = row.comment; }
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function buildItem(item) {
+    var li = el('li', 'item'); li.dataset.item = String(item.id);
+    var top = el('div', 'top');
+    top.appendChild(el('span', 'num', String(item.id)));
+    top.appendChild(el('p', 'sentence', item.text));
+    li.appendChild(top);
+    var box = el('div', 'steps');
+    box.appendChild(el('div', 'lbl', 'À faire'));
+    var ol = el('ol'); item.steps.forEach(function (s) { ol.appendChild(el('li', '', s)); }); box.appendChild(ol);
+    box.appendChild(el('div', 'lbl', 'Résultat attendu'));
+    box.appendChild(el('p', 'expect', item.expect));
+    li.appendChild(box);
+    var choices = el('div', 'choices'); choices.setAttribute('role', 'group'); choices.setAttribute('aria-label', 'Résultat du scénario ' + item.id);
+    STATUSES.forEach(function (s) { var b = el('button', '', LABELS[s]); b.type = 'button'; b.dataset.status = s; b.setAttribute('aria-pressed', 'false'); choices.appendChild(b); });
+    li.appendChild(choices);
+    var inp = el('input', 'note'); inp.type = 'text'; inp.placeholder = 'Ta remarque (facultatif)'; inp.setAttribute('aria-label', 'Remarque pour le scénario ' + item.id); inp.autocomplete = 'off';
+    li.appendChild(inp);
+    return li;
+  }
+  function buildPage() {
+    var root = document.getElementById('checklist');
+    SECTIONS.forEach(function (s) {
+      var wrap = el('section', 'group'); wrap.appendChild(el('h2', '', s.title));
+      var ol = el('ol', 'items'); s.items.forEach(function (i) { ol.appendChild(buildItem(i)); });
+      wrap.appendChild(ol); root.appendChild(wrap);
+    });
+  }
+  function showConfirm(msg, ok) {
+    var e = document.getElementById('confirm');
+    e.textContent = msg; e.classList.toggle('ok', !!msg && ok); e.classList.toggle('bad', !!msg && !ok); e.hidden = !msg;
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var a = document.createElement('textarea'); a.value = text; a.setAttribute('readonly', '');
+      a.style.position = 'fixed'; a.style.left = '-9999px'; document.body.appendChild(a); a.select();
+      var ok = document.execCommand('copy'); a.remove(); ok ? resolve() : reject(new Error('copy'));
+    });
+  }
+  function onCopyFail() { document.getElementById('preview-block').open = true; showConfirm('La copie n\'a pas marché. Copie le résumé dans « Voir le résumé ».', false); }
+
+  buildPage();
+  document.getElementById('suggestions').value = state.suggestions;
+  allItems().forEach(function (i) { syncItem(i.id, true); });
+  updateChrome();
+
+  document.getElementById('checklist').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-status]'); if (!b) return;
+    var id = b.closest('[data-item]').dataset.item, row = state.items[id];
+    row.status = row.status === b.dataset.status ? '' : b.dataset.status;
+    save(); syncItem(id, false); updateChrome(); showConfirm('', true);
+  });
+  document.getElementById('checklist').addEventListener('input', function (ev) {
+    if (!ev.target.matches('input.note')) return;
+    state.items[ev.target.closest('[data-item]').dataset.item].comment = ev.target.value;
+    save(); updateChrome();
+  });
+  document.getElementById('suggestions').addEventListener('input', function (ev) { state.suggestions = ev.target.value; save(); updateChrome(); });
+  document.getElementById('reset').addEventListener('click', function () {
+    if (!window.confirm('Effacer toutes les réponses et remarques ?')) return;
+    state = emptyState(); try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    document.getElementById('suggestions').value = '';
+    allItems().forEach(function (i) { syncItem(i.id, true); });
+    updateChrome(); showConfirm('', true);
+  });
+  document.getElementById('copy').addEventListener('click', function () {
+    copyText(buildMarkdown()).then(function () { showConfirm('Résumé copié. Colle-le dans le chat ou dans un email.', true); }).catch(onCopyFail);
+  });
+  document.getElementById('send').addEventListener('click', function () {
+    copyText(buildMarkdown()).then(function () { showConfirm('Résumé copié. Colle-le dans la zone de commentaire de la PR #13.', true); window.open(PR_COMMENT_URL, '_blank', 'noopener'); }).catch(onCopyFail);
+  });
+})();
+</script>
+</body>
+</html>
