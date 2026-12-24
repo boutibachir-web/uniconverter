@@ -315,3 +315,83 @@ test('the csv template guesses the same tariff and weight headers', () => {
   assert.equal(state.headers.some(h => h.label === 'Customes code CH'), true);
   assert.equal(state.headers.some(h => h.label === 'Shipment'), true);
 });
+
+test('a saved profile keeps the model cells and opens without the sample file', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
+  const state = w.pfPaint.state();
+  const tariff = state.headers.find(h => h.label === 'Tariff');
+  tariff.type = 'Tariff number';
+  tariff.digits = 11;
+  tariff.zeros = true;
+  const date = state.headers.find(h => h.label === 'Invoice date');
+  date.type = 'Invoice date';
+  date.outFormat = 'date';
+  date.dateFormat = 'MM/DD/YYYY';
+  const origin = state.headers.find(h => h.label === 'Origin');
+  origin.type = 'Country of origin';
+  origin.map = [{ from: 'FR', to: 'France' }];
+  const engine = w.pfPaint.toEngine('OPENME');
+  assert.ok(Array.isArray(engine.layout.cells) && engine.layout.cells.length > 0);
+  const saved = w.saveOutputFormat(engine);
+  assert.equal(saved.ok, true, (saved.errors || []).join('; '));
+  const json = w.exportOutputFormat(saved.profile);
+  const parsed = JSON.parse(json);
+  assert.equal(parsed.name, 'OPENME');
+  assert.ok(parsed.layout.cells.length > 0);
+
+  const other = loadApp();
+  const opened = other.pfPaint.openProfileText(json);
+  assert.equal(opened, true);
+  const again = other.pfPaint.state();
+  assert.equal(again.profileName, 'OPENME');
+  assert.equal(other.document.getElementById('pf-profile-title').textContent, 'Loaded profile: OPENME');
+  assert.equal(again.headers.find(h => h.label === 'Tariff').digits, 11);
+  assert.equal(again.headers.find(h => h.label === 'Invoice date').dateFormat, 'MM/DD/YYYY');
+  assert.equal(again.headers.find(h => h.label === 'Origin').map[0].to, 'France');
+  const tariffCell = again.cells[again.headers.find(h => h.label === 'Tariff').r][again.headers.find(h => h.label === 'Tariff').c];
+  assert.equal(tariffCell.text, 'Tariff');
+  assert.equal(other.document.getElementById('pf-editor').hidden, false);
+});
+
+test('a broken profile file shows an error and changes nothing', () => {
+  const w = loadApp();
+  w.localStorage.setItem('ld_output_formats_v1', JSON.stringify([{ id: 'keep', name: 'KEEP' }]));
+  w.openFormatBuilder();
+  const before = w.localStorage.getItem('ld_output_formats_v1');
+  assert.equal(w.pfPaint.openProfileText('{'), false);
+  assert.equal(w.document.getElementById('pf-open-err').textContent, 'This file is not valid JSON.');
+  assert.equal(w.localStorage.getItem('ld_output_formats_v1'), before);
+  assert.equal(w.document.getElementById('pf-landing').hidden, false);
+  assert.equal(w.pfPaint.openProfileText('[]'), false);
+  assert.equal(w.document.getElementById('pf-open-err').textContent, 'This file is not an output profile.');
+  assert.equal(w.pfPaint.openProfileText(JSON.stringify({ name: 'Empty', columns: [] })), false);
+  assert.match(w.document.getElementById('pf-open-err').textContent, /Tariff number is required/);
+  assert.equal(w.localStorage.getItem('ld_output_formats_v1'), before);
+  assert.equal(w.pfPaint.state(), null);
+});
+
+test('an old profile without cells still loads when the same sample file is dropped', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
+  const tariff = w.pfPaint.state().headers.find(h => h.label === 'Tariff');
+  tariff.type = 'Tariff number';
+  tariff.digits = 8;
+  tariff.zeros = true;
+  const engine = w.pfPaint.toEngine('OLDONE');
+  delete engine.layout.cells;
+  delete engine.layout.R;
+  delete engine.layout.C;
+  const saved = w.saveOutputFormat(engine);
+  assert.equal(saved.ok, true, (saved.errors || []).join('; '));
+  w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
+  const again = w.pfPaint.state();
+  assert.equal(again.profileName, 'OLDONE');
+  assert.equal(again.headers.find(h => h.label === 'Tariff').type, 'Tariff number');
+  assert.equal(again.headers.find(h => h.label === 'Tariff').digits, 8);
+  w.openFormatBuilder();
+  w.pfPaint.showLanding();
+  const opened = w.pfPaint.openStoredProfile(w.loadOutputFormats()[0]);
+  assert.equal(opened, false);
+  assert.match(w.document.getElementById('pf-open-err').textContent, /saved without the table/);
+});

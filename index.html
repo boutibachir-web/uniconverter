@@ -413,10 +413,19 @@ body.format-mode .hdr{display:none}
 #ph-format .btn.primary{background:var(--pf-blue);border-color:var(--pf-blue);color:#fff}
 #ph-format .btn.primary:hover:not(:disabled){background:#0A6FE8}
 #ph-format .btn.primary:disabled{background:#B9D7FF;border-color:#B9D7FF;color:#fff}
-#pf-landing{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px}
+#pf-landing{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;overflow:auto}
 #pf-drop{width:min(640px,92vw);height:260px;border:2px dashed #B8C4D6;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
 #pf-drop.over{border-color:var(--pf-blue);background:#F0F6FF}
 #pf-drop h2{font-size:20px;font-weight:650;letter-spacing:-.02em}
+#pf-open-row{display:flex;gap:8px;align-items:center}
+#pf-open-err{color:#9B1D15;font-size:12px;min-height:16px;max-width:min(640px,92vw);text-align:center}
+#pf-saved{width:min(640px,92vw);background:#fff;border:1px solid var(--pf-line);border-radius:12px;padding:12px 14px}
+#pf-saved h3{margin:0 0 8px;font-size:13px;font-weight:650}
+#pf-saved .none{color:#6E6E73;font-size:12px}
+#pf-saved button{display:block;width:100%;text-align:left;border:1px solid var(--pf-line);border-radius:8px;background:#fff;padding:8px 10px;margin:0 0 6px;cursor:pointer;font-weight:500}
+#pf-saved button:hover{background:#F7F7FA}
+#pf-saved button:last-child{margin-bottom:0}
+#pf-saved .sub{display:block;color:#6E6E73;font-size:11px;font-weight:400;margin-top:2px}
 #pf-editor{height:100%;display:flex;flex-direction:column;min-width:1000px}
 #ph-format .topbar{flex:0 0 44px;display:flex;align-items:center;gap:14px;padding:0 16px;background:#fff;border-bottom:1px solid var(--pf-line)}
 #ph-format .sep{width:1px;height:16px;background:var(--pf-line)}
@@ -546,6 +555,12 @@ body.format-mode .hdr{display:none}
       <label class="btn primary" for="pf-file">Choose a file…</label>
       <input type="file" id="pf-file" accept=".xlsx,.xls,.csv" hidden>
     </div>
+    <div id="pf-open-row">
+      <button class="btn" id="pf-open" type="button">Open profile</button>
+      <input type="file" id="pf-profile-file" accept=".json,.ucprofile.json,application/json" hidden>
+    </div>
+    <div id="pf-open-err"></div>
+    <div id="pf-saved"></div>
   </div>
   <div id="pf-editor" hidden>
     <div class="topbar">
@@ -6053,8 +6068,8 @@ function loadOutputFormats() {
 }
 function ofWriteFormats(list) {
   const stored = list.slice(0, OF_CAP);
-  try { localStorage.setItem(OF_STORAGE_KEY, JSON.stringify(stored)); } catch (e) {}
-  return stored;
+  try { localStorage.setItem(OF_STORAGE_KEY, JSON.stringify(stored)); return stored; }
+  catch (e) { return null; }
 }
 function ofSameFormatName(a, b) {
   return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
@@ -6067,10 +6082,13 @@ function saveOutputFormat(profile) {
   if (!checked.ok) return { ok: false, errors: checked.errors, profile: clean };
   const list = loadOutputFormats().filter(item => item.id !== clean.id && !ofSameFormatName(item.name, clean.name));
   list.unshift(clean);
-  return { ok: true, errors: [], profile: clean, profiles: ofWriteFormats(list) };
+  const profiles = ofWriteFormats(list);
+  if (!profiles) return { ok: false, errors: ['This browser could not store the profile.'], profile: clean };
+  return { ok: true, errors: [], profile: clean, profiles: profiles };
 }
 function deleteOutputFormat(id) {
   const profiles = ofWriteFormats(loadOutputFormats().filter(p => p.id !== id));
+  if (!profiles) return { ok: false, profiles: loadOutputFormats() };
   return { ok: true, profiles: profiles };
 }
 function exportOutputFormat(profile) {
@@ -6133,15 +6151,30 @@ function loadWorkbook(wb,name){
   S.widths=computeWidths();
   const saved=savedProfile(name);
   const lay=saved&&saved.layout;
-  if(lay){S.headers=lay.headers;S.blocks=lay.blocks;S.nextId=lay.nextId;S.nextBid=lay.nextBid;S.tableStart=lay.tableStart;S.tableEnd=lay.tableEnd;S.headerRow=lay.headerRow;S.profileName=saved.name||""}
+  if(lay){applyLayout(lay);S.profileName=saved.name||""}
   else detect();
+  showEditor();
+}
+function applyLayout(lay){
+  const copy=JSON.parse(JSON.stringify(lay||{}));
+  S.headers=Array.isArray(copy.headers)?copy.headers:[];
+  S.blocks=Array.isArray(copy.blocks)?copy.blocks:[];
+  S.nextId=copy.nextId||1;S.nextBid=copy.nextBid||1;
+  S.tableStart=copy.tableStart;S.tableEnd=copy.tableEnd;S.headerRow=copy.headerRow;
+}
+function showEditor(){
   S.hist=[];S.fut=[];
   pf$("pf-landing").hidden=true;pf$("pf-editor").hidden=false;
-  pf$("pf-fname").textContent=name;pf$("pf-fext").textContent=S.ext;
+  pf$("pf-fname").textContent=S.name;pf$("pf-fext").textContent=S.ext;
   showProfileTitle();
   renderAll();
 }
+function isProfileFile(file){return /\.json$/i.test(file&&file.name||"")}
 function loadFile(file){
+  if(isProfileFile(file)){
+    if(!pf$("pf-landing").hidden)readProfileFile(file);
+    return;
+  }
   const rd=new FileReader();
   if(/\.csv$/i.test(file.name)){
     rd.onload=()=>{const t=rd.result,head=t.slice(0,3000);
@@ -6970,9 +7003,11 @@ pf$("pf-panel").addEventListener("input",e=>{
     }
   }
 });
-pf$("pf-other").onclick=()=>{pf$("pf-editor").hidden=true;pf$("pf-landing").hidden=false;pf$("pf-file").value=""};
+pf$("pf-other").onclick=()=>{showLanding()};
 pf$("pf-back").onclick=()=>closeFormatBuilder();
 pf$("pf-file").onchange=e=>{if(e.target.files[0])loadFile(e.target.files[0])};
+pf$("pf-open").onclick=()=>pf$("pf-profile-file").click();
+pf$("pf-profile-file").onchange=e=>{if(e.target.files[0])readProfileFile(e.target.files[0]);e.target.value=""};
 function formatOpen(){const ph=document.getElementById("ph-format");return !!(ph&&ph.classList.contains("active"))}
 ["dragenter","dragover"].forEach(ev=>window.addEventListener(ev,e=>{if(!formatOpen())return;e.preventDefault();if(!pf$("pf-landing").hidden)pf$("pf-drop").classList.add("over")}));
 ["dragleave","drop"].forEach(ev=>window.addEventListener(ev,e=>{if(!formatOpen())return;e.preventDefault();pf$("pf-drop").classList.remove("over")}));
@@ -7053,8 +7088,119 @@ function pfToEngine(profileName){
   }
   return {
     name:profileName,format:"xlsx",csvSeparator:";",encoding:"windows-1252",fixedRows:[],repeatTypes:true,columns:columns,
-    layout:{file:S.name,sheet:S.sheetName,headers:S.headers,blocks:S.blocks,nextId:S.nextId,nextBid:S.nextBid,tableStart:S.tableStart,tableEnd:S.tableEnd,headerRow:S.headerRow}
+    layout:{file:S.name,sheet:S.sheetName,headers:S.headers,blocks:S.blocks,nextId:S.nextId,nextBid:S.nextBid,tableStart:S.tableStart,tableEnd:S.tableEnd,headerRow:S.headerRow,R:S.R,C:S.C,cells:packCells()}
   };
+}
+function packCells(){
+  const out=[];
+  for(let r=0;r<S.cells.length;r++){
+    const row=S.cells[r];if(!row)continue;
+    for(let c=0;c<row.length;c++){
+      const x=row[c];if(!x)continue;
+      let v=x.v;if(v instanceof Date)v=v.toISOString();
+      if(x.text===String(x.v)||x.text===String(v))out.push([r,c,x.t,v]);
+      else out.push([r,c,x.t,v,x.text]);
+    }
+  }
+  return out;
+}
+function unpackCells(packed){
+  const cells=[];
+  if(!Array.isArray(packed)||!packed.length)return cells;
+  if(Array.isArray(packed[0])&&typeof packed[0][0]==="number"){
+    for(const item of packed){
+      if(!Array.isArray(item)||item.length<4)continue;
+      const r=item[0],c=item[1],t=item[2],v=item[3];
+      const text=item.length>4?String(item[4]):String(v);
+      (cells[r]=cells[r]||[])[c]={t:t||"s",v:v,text:text};
+    }
+    return cells;
+  }
+  return packed;
+}
+function layoutHasCells(lay){
+  return !!(lay&&Array.isArray(lay.cells)&&lay.cells.length);
+}
+function profileFileName(name){
+  const base=String(name||"profile").trim().replace(/[^\w.-]+/g,"_").replace(/^_|_$/g,"")||"profile";
+  return base+".ucprofile.json";
+}
+function downloadProfile(profile){
+  const blob=new Blob([exportOutputFormat(profile)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=profileFileName(profile&&profile.name);
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function showOpenError(msg){
+  const el=pf$("pf-open-err");
+  if(el)el.textContent=msg||"";
+}
+function showLanding(){
+  pf$("pf-editor").hidden=true;pf$("pf-landing").hidden=false;
+  pf$("pf-file").value="";
+  showOpenError("");
+  renderSavedProfiles();
+}
+function renderSavedProfiles(){
+  const box=pf$("pf-saved");if(!box)return;
+  const saved=loadOutputFormats();
+  if(!saved.length){box.innerHTML=`<h3>Saved in this browser</h3><div class="none">None yet</div>`;return}
+  box.innerHTML=`<h3>Saved in this browser</h3>`+saved.map(item=>{
+    const file=item.layout&&item.layout.file?item.layout.file:"";
+    return `<button type="button" data-open-id="${esc(item.id)}">${esc(item.name)}${file?`<span class="sub">${esc(file)}</span>`:""}</button>`;
+  }).join("");
+}
+function openStoredProfile(profile){
+  const lay=profile&&profile.layout;
+  if(!lay||!Array.isArray(lay.headers)||!Array.isArray(lay.blocks)){
+    showOpenError("This profile file has no table. Drop the original sample file to open it.");
+    return false;
+  }
+  if(!layoutHasCells(lay)){
+    const file=lay.file?(" named "+lay.file):"";
+    showOpenError("This profile was saved without the table. Drop the original file"+file+" to open it.");
+    return false;
+  }
+  const cells=unpackCells(lay.cells);
+  let R=Number(lay.R)||0,C=Number(lay.C)||0,last=0;
+  cells.forEach((row,r)=>{if(!row)return;last=r;R=Math.max(R,r+1);C=Math.max(C,row.length)});
+  if(!R)R=1;if(!C)C=1;
+  const name=lay.file||profile.name||"profile";
+  S={name:name,sheetName:lay.sheet||"",R:R,C:C,cells:cells,headers:[],blocks:[],nextId:1,nextBid:1,
+     tool:"ptr",openHid:null,hist:[],fut:[],ext:(String(name).split(".").pop()||"").toUpperCase(),
+     tableStart:-1,tableEnd:-1,headerRow:-1,lastContentRow:last,fresh:new Set(),profileName:profile.name||""};
+  applyLayout(lay);
+  S.widths=computeWidths();
+  showOpenError("");
+  showEditor();
+  return true;
+}
+function openProfileText(text){
+  const before=localStorage.getItem(OF_STORAGE_KEY);
+  const imported=importOutputFormat(text);
+  if(!imported.ok){
+    showOpenError((imported.errors&&imported.errors[0])||"This file is not an output profile.");
+    return false;
+  }
+  const opened=openStoredProfile(imported.profile);
+  if(!opened && localStorage.getItem(OF_STORAGE_KEY)!==before){
+    if(before==null)localStorage.removeItem(OF_STORAGE_KEY);
+    else localStorage.setItem(OF_STORAGE_KEY,before);
+  }
+  return opened;
+}
+function readProfileFile(file){
+  const rd=new FileReader();
+  rd.onload=()=>openProfileText(String(rd.result||""));
+  rd.onerror=()=>showOpenError("This file could not be read.");
+  rd.readAsText(file);
+}
+function openSavedById(id){
+  const hit=loadOutputFormats().find(item=>item.id===id);
+  if(!hit){showOpenError("This profile is no longer saved in this browser.");return}
+  openStoredProfile(hit);
 }
 function openSave(){
   const err=pf$("pf-dlg-err");err.textContent="";
@@ -7077,22 +7223,32 @@ function confirmSave(){
   S.profileName=name;
   showProfileTitle();
   pf$("pf-dlg").close();
+  downloadProfile(saved.profile);
 }
 function openFormatBuilder(){
   document.body.classList.add("format-mode");
   showPhase("format");
+  if(!pf$("pf-landing").hidden)renderSavedProfiles();
 }
 function closeFormatBuilder(){
   document.body.classList.remove("format-mode");
   showPhase("country");
 }
+pf$("pf-saved").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-open-id]");
+  if(btn)openSavedById(btn.dataset.openId);
+});
+renderSavedProfiles();
 window.pfPaint={
   guessType:guessType,
   loadWorkbook:loadWorkbook,
   buildOutput:buildOutput,
   toEngine:pfToEngine,
   unassigned:()=>CUR.un.length,
-  state:()=>S
+  state:()=>S,
+  openProfileText:openProfileText,
+  openStoredProfile:openStoredProfile,
+  showLanding:showLanding
 };
 window.openFormatBuilder=openFormatBuilder;
 window.closeFormatBuilder=closeFormatBuilder;
