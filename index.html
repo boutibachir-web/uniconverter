@@ -468,7 +468,7 @@ body.format-mode .hdr{display:none}
 #pf-panel h3 .bdg{position:static;display:inline-block}
 #ph-format .fld{margin-top:12px}
 #ph-format .fld>label.t{display:block;font-size:11px;font-weight:600;margin-bottom:5px}
-#pf-panel select,#pf-panel input[type=text],#pf-name{width:100%;height:30px;border:1px solid #D1D1D6;border-radius:7px;padding:0 8px;background:#fff}
+#pf-panel select,#pf-panel input[type=text],#pf-panel input[type=number],#pf-name{width:100%;height:30px;border:1px solid #D1D1D6;border-radius:7px;padding:0 8px;background:#fff}
 #ph-format .radio{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer}
 #pf-status{flex:0 0 52px;display:flex;align-items:center;gap:10px;padding:0 4px;font-size:12.5px}
 #pf-status .pill{padding:6px 12px;border-radius:8px}
@@ -572,7 +572,7 @@ body.format-mode .hdr{display:none}
         <div id="pf-status">
           <span class="pill" id="pf-stxt"></span>
           <span class="grow"></span>
-          <button class="btn" id="pf-down" type="button" disabled>Download test file</button>
+          <button class="btn" id="pf-down" type="button" disabled>Generate test output</button>
           <button class="btn primary" id="pf-save" type="button" disabled>Save profile</button>
         </div>
       </div>
@@ -5584,12 +5584,20 @@ function ofTrim(raw) {
   return String(raw).trim();
 }
 
+function ofPaintDigitCount(paint) {
+  if (!paint || paint.digits == null || paint.digits === '') return 0;
+  const n = Math.round(Number(paint.digits));
+  if (!Number.isFinite(n) || n < 1) return 0;
+  return Math.min(20, n);
+}
+
 // Tariff number. restoreLeadingZeros calls formatHsCode, which pads to 8
 // digits and never slices a longer code. Off keeps the typed characters,
 // including a short code and a code longer than 8. Empty is never accepted.
+// A painted header may set options.paint.digits to any length from 1 to 20.
 function ofApplyTariff(raw, options) {
   const paint = options && options.paint;
-  const digits = paint && paint.digits != null ? Number(paint.digits) : 0;
+  const digits = ofPaintDigitCount(paint);
   const restore = !options || options.restoreLeadingZeros !== false;
   if (!digits) {
     let value;
@@ -5606,10 +5614,11 @@ function ofApplyTariff(raw, options) {
   let value;
   if (restore) value = only && only.length < digits ? only.padStart(digits, '0') : only;
   else value = trimmed;
-  if (!value || !String(value).replace(/\D/g, '')) return { value: value, error: 'HS code is required.' };
+  if (!value || !String(value).replace(/\D/g, '')) return { value: value == null ? '' : String(value), error: 'HS code is required.' };
   const n = String(value).replace(/\D/g, '');
-  if (n.length !== digits) return { value: restore ? n : value, error: 'HS code must be ' + digits + ' digits (got ' + n.length + ').' };
-  return { value: restore ? n : value, error: null };
+  if (n.length > digits) return { value: restore ? n : String(value), error: null };
+  if (n.length !== digits) return { value: restore ? n : String(value), error: 'HS code must be ' + digits + ' digits (got ' + n.length + ').' };
+  return { value: restore ? n : String(value), error: null };
 }
 
 function ofApplyPreference(raw, options, context) {
@@ -5656,16 +5665,75 @@ function ofApplyOther(raw) {
 function ofStripAccents(value) {
   return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
+const OF_PAINT_DATE_FORMATS = ['DD.MM.YYYY', 'YYYY-MM-DD', 'DD/MM/YYYY', 'MM/DD/YYYY', 'DD-MM-YYYY', 'YYYY.MM.DD', 'YYYY/MM/DD', 'DD.MM.YY', 'DD/MM/YY', 'YYYYMMDD'];
+function ofPad2(n) { return String(n).padStart(2, '0'); }
+function ofExpandYear(y) {
+  const s = String(y);
+  if (s.length === 4) return s;
+  const n = Number(s);
+  if (!Number.isFinite(n)) return s;
+  return String(n >= 70 ? 1900 + n : 2000 + n);
+}
+function ofValidYMD(year, month, day) {
+  const y = Number(year), m = Number(month), d = Number(day);
+  if (!y || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return { year: String(y).padStart(4, '0'), month: ofPad2(m), day: ofPad2(d) };
+}
+function ofDateFromSerial(serial) {
+  const n = Number(serial);
+  if (!Number.isFinite(n) || n < 1 || n >= 80000) return null;
+  const utc = Math.round((Math.floor(n) - 25569) * 86400000);
+  const d = new Date(utc);
+  if (isNaN(d.getTime())) return null;
+  return ofValidYMD(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+function ofParsePaintDate(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return ofValidYMD(value.getFullYear(), value.getMonth() + 1, value.getDate());
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const asInt = String(Math.trunc(value));
+    if (asInt.length === 8) {
+      const ymd = ofValidYMD(asInt.slice(0, 4), asInt.slice(4, 6), asInt.slice(6, 8));
+      if (ymd) return ymd;
+    }
+    return ofDateFromSerial(value);
+  }
+  const s = String(value == null ? '' : value).trim();
+  if (!s) return null;
+  let m;
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s))) return ofValidYMD(m[1], m[2], m[3]);
+  if ((m = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(s))) return ofValidYMD(m[1], m[2], m[3]);
+  if ((m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(s))) return ofValidYMD(m[1], m[2], m[3]);
+  if ((m = /^(\d{8})$/.exec(s))) return ofValidYMD(s.slice(0, 4), s.slice(4, 6), s.slice(6, 8));
+  if ((m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s))) return ofValidYMD(m[3], m[2], m[1]);
+  if ((m = /^(\d{1,2})\.(\d{1,2})\.(\d{2})$/.exec(s))) return ofValidYMD(ofExpandYear(m[3]), m[2], m[1]);
+  if ((m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(s))) return ofValidYMD(m[3], m[2], m[1]);
+  if ((m = /^(\d{1,2})-(\d{1,2})-(\d{2})$/.exec(s))) return ofValidYMD(ofExpandYear(m[3]), m[2], m[1]);
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) {
+    const a = Number(m[1]), b = Number(m[2]);
+    if (a > 12 && b <= 12) return ofValidYMD(m[3], m[2], m[1]);
+    if (b > 12 && a <= 12) return ofValidYMD(m[3], m[1], m[2]);
+    return ofValidYMD(m[3], m[2], m[1]);
+  }
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/.exec(s))) return ofValidYMD(ofExpandYear(m[3]), m[2], m[1]);
+  if (/^\d+(\.\d+)?$/.test(s)) return ofDateFromSerial(s);
+  return null;
+}
 function ofPaintDate(value, format) {
-  const s = String(value == null ? '' : value);
-  let day, month, year, match;
-  if ((match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(s))) { day = match[1]; month = match[2]; year = match[3]; }
-  else if ((match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s))) { year = match[1]; month = match[2]; day = match[3]; }
-  else if ((match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s))) { day = match[1]; month = match[2]; year = match[3]; }
-  else return s;
-  if (format === 'YYYY-MM-DD') return year + '-' + month + '-' + day;
-  if (format === 'DD/MM/YYYY') return day + '/' + month + '/' + year;
-  return day + '.' + month + '.' + year;
+  const parts = ofParsePaintDate(value);
+  if (!parts) return String(value == null ? '' : value);
+  const yy = parts.year.slice(-2);
+  if (format === 'YYYY-MM-DD') return parts.year + '-' + parts.month + '-' + parts.day;
+  if (format === 'DD/MM/YYYY') return parts.day + '/' + parts.month + '/' + parts.year;
+  if (format === 'MM/DD/YYYY') return parts.month + '/' + parts.day + '/' + parts.year;
+  if (format === 'DD-MM-YYYY') return parts.day + '-' + parts.month + '-' + parts.year;
+  if (format === 'YYYY.MM.DD') return parts.year + '.' + parts.month + '.' + parts.day;
+  if (format === 'YYYY/MM/DD') return parts.year + '/' + parts.month + '/' + parts.day;
+  if (format === 'DD.MM.YY') return parts.day + '.' + parts.month + '.' + yy;
+  if (format === 'DD/MM/YY') return parts.day + '/' + parts.month + '/' + yy;
+  if (format === 'YYYYMMDD') return parts.year + parts.month + parts.day;
+  return parts.day + '.' + parts.month + '.' + parts.year;
 }
 function ofPaintShape(typeId, result, paint) {
   if (typeId === 'metier-tarifnr') return { value: result.value == null ? '' : String(result.value), error: result.error };
@@ -6540,7 +6608,10 @@ function renderStatus(){
   pf$("pf-stxt").innerHTML=n>0?`<span class="sl" id="pf-status-link">${n} cell${n===1?"":"s"} not assigned</span>`:"";
   pf$("pf-stxt").style.display=n>0?"":"none";
   const tariff=S.headers.some(h=>h.type==="Tariff number");
-  const ok=n===0&&!PEND&&tariff;pf$("pf-down").disabled=!ok;pf$("pf-save").disabled=!ok;
+  const typed=S.headers.some(h=>h.type);
+  const ok=n===0&&!PEND&&tariff;
+  pf$("pf-down").disabled=!typed||!!PEND;
+  pf$("pf-save").disabled=!ok;
   if(n===0&&!tariff){pf$("pf-stxt").innerHTML="Tariff number is required";pf$("pf-stxt").style.display="";el.classList.add("blocked")}
 }
 const CODE_TYPES=["Article number","Tariff key","Invoice number","Internal reference","Other"];
@@ -6562,14 +6633,14 @@ function renderPanel(){
       <label class="radio"><input type="radio" name="src" value="fixed" ${sh.source==="fixed"?"checked":""}> Fixed value</label>
       ${sh.source==="fixed"?`<input type="text" id="pFixed" value="${esc(sh.fixedValue)}" style="margin:2px 0 4px 24px;width:calc(100% - 24px)">`:""}
       <label class="radio"><input type="radio" name="src" value="ask" ${sh.source==="ask"?"checked":""}> Ask at conversion</label></div>
-    ${!sh.type?"":tariff?`<div class="fld"><label class="t">Digits</label><select id="pDigits">${[6,8,10,11].map(n=>`<option value="${n}" ${Number(sh.digits)===n?"selected":""}>${n}</option>`).join("")}</select></div>
+    ${!sh.type?"":tariff?`<div class="fld"><label class="t">Digits</label><input id="pDigits" type="number" min="1" max="20" step="1" value="${Math.max(1,Math.min(20,Number(sh.digits)||8))}"></div>
       <label class="radio"><input type="checkbox" id="pZeros" ${sh.zeros!==false?"checked":""}> Restore missing leading zeros</label>`:`<div class="fld"><label class="t">Output format</label><select id="pFormat">
       <option value="text" ${format==="text"?"selected":""}>Text</option>
       <option value="number" ${format==="number"?"selected":""}>Number</option>
       <option value="date" ${format==="date"?"selected":""}>Date</option></select></div>`}
     ${format==="number"?`<div class="fld"><label class="t">Decimals</label><input id="pDec" type="number" min="0" max="6" value="${Number(sh.decimals)||0}"></div>`:""}
     ${format==="date"?`<div class="fld"><label class="t">Date format</label><select id="pDate">
-      ${["DD.MM.YYYY","YYYY-MM-DD","DD/MM/YYYY"].map(f=>`<option ${sh.dateFormat===f?"selected":""}>${f}</option>`).join("")}</select></div>`:""}
+      ${OF_PAINT_DATE_FORMATS.map(f=>`<option ${sh.dateFormat===f?"selected":""}>${f}</option>`).join("")}</select></div>`:""}
     ${!sh.type?"":codeLike?`<div class="fld"><label class="radio"><input type="checkbox" id="pZeros" ${sh.zeros?"checked":""}> Leading zeros</label>
       ${sh.zeros?`<select id="pPad"><option value="8" ${Number(sh.padTo)!==10?"selected":""}>8 digits</option><option value="10" ${Number(sh.padTo)===10?"selected":""}>10 digits</option></select>`:""}</div>`:""}
     ${!sh.type?"":`<details id="pf-more" ${moreOpen?"open":""}><summary>More</summary>
@@ -6619,7 +6690,7 @@ function transform(h,x,rowIndex){
     decimals:Number(h.decimals)||0,
     dateFormat:h.dateFormat||"DD.MM.YYYY",
     padTo:Number(h.padTo)||8,
-    digits:typeId==="metier-tarifnr"?(Number(h.digits)||8):0,
+    digits:typeId==="metier-tarifnr"?Math.max(1,Math.min(20,Number(h.digits)||8)):0,
     zeros:h.type==="Tariff number"?h.zeros!==false:!!h.zeros,
     strip:!!h.strip,upper:!!h.upper,
     map:Array.isArray(h.map)?h.map:[],
@@ -6652,8 +6723,16 @@ function buildOutput(maxData){
   return out;
 }
 function downloadTest(){
-  const ws=XLSX.utils.aoa_to_sheet(buildOutput(20).map(r=>r.map(v=>v===""?null:v)));
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,S.sheetName.slice(0,31));
+  const data=buildOutput();
+  const ws=XLSX.utils.aoa_to_sheet(data.map(r=>r.map(v=>v===""?null:v)));
+  data.forEach((row,ri)=>{
+    row.forEach((v,ci)=>{
+      if(typeof v!=="string"||!/^\d+$/.test(v))return;
+      ws[XLSX.utils.encode_cell({r:ri,c:ci})]={t:"s",v:v,z:"@"};
+    });
+  });
+  ofForceDigitText(ws);
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,(S.sheetName||"Output").slice(0,31));
   XLSX.writeFile(wb,"test-output.xlsx");
 }
 function profileJSON(){
@@ -6843,7 +6922,7 @@ pf$("pf-panel").addEventListener("change",e=>{
   if(e.target.id==="pFormat"){pushHist();sh.outFormat=e.target.value;renderAll();return}
   if(e.target.id==="pDate"){pushHist();sh.dateFormat=e.target.value;return}
   if(e.target.id==="pPad"){pushHist();sh.padTo=Number(e.target.value);return}
-  if(e.target.id==="pDigits"){pushHist();sh.digits=Number(e.target.value);return}
+  if(e.target.id==="pDigits"){pushHist();sh.digits=Math.max(1,Math.min(20,Math.round(Number(e.target.value))||8));renderAll();return}
   if(e.target.id==="pEmpty"){pushHist();sh.empty=e.target.value;renderAll();return}
   if(e.target.id==="pGroup"){pushHist();sh.group=e.target.value;return}
   if(e.target.id==="pStrip"){pushHist();sh.strip=e.target.checked;return}
@@ -6864,6 +6943,7 @@ pf$("pf-panel").addEventListener("input",e=>{
   const sh=S.openHid?headerById(S.openHid):null;if(!sh)return;
   if(e.target.id==="pFixed")sh.fixedValue=e.target.value;
   else if(e.target.id==="pDec")sh.decimals=Math.max(0,Math.min(6,Number(e.target.value)||0));
+  else if(e.target.id==="pDigits"){const n=Math.round(Number(e.target.value));if(Number.isFinite(n)&&n>=1)sh.digits=Math.min(20,n)}
   else if(e.target.id==="pEmptyValue")sh.emptyValue=e.target.value;
   else if(e.target.dataset.map)readMap(sh);
 });
@@ -6904,7 +6984,7 @@ function pfToEngine(profileName){
       decimals:Number(h.decimals)||0,
       dateFormat:h.dateFormat||"DD.MM.YYYY",
       padTo:Number(h.padTo)||8,
-      digits:typeId==="metier-tarifnr"?(Number(h.digits)||8):0,
+      digits:typeId==="metier-tarifnr"?Math.max(1,Math.min(20,Number(h.digits)||8)):0,
       zeros:!!h.zeros,
       strip:!!h.strip,
       upper:!!h.upper,
