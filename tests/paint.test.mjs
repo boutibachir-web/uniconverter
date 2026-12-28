@@ -406,3 +406,255 @@ test('dropping the same sample file does not restore a profile from the browser'
   assert.equal(again.profileName, '');
   assert.equal(again.headers.find(h => h.label === 'Tariff').type, '');
 });
+
+test('output format, separator, and encoding save, load, and validate', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
+  const tariff = w.pfPaint.state().headers.find(h => h.label === 'Tariff');
+  tariff.type = 'Tariff number';
+  tariff.digits = 8;
+  tariff.zeros = true;
+  const state = w.pfPaint.state();
+  state.format = 'csv';
+  state.csvSeparator = ',';
+  state.encoding = 'utf-8';
+  const saved = w.pfPaint.profileForFile('CSVPROF');
+  assert.equal(saved.ok, true, (saved.errors || []).join('; '));
+  assert.equal(saved.profile.format, 'csv');
+  assert.equal(saved.profile.csvSeparator, ',');
+  assert.equal(saved.profile.encoding, 'utf-8');
+  const json = w.exportOutputFormat(saved.profile);
+  const imported = w.importOutputFormat(json);
+  assert.equal(imported.ok, true, imported.errors.join('; '));
+  assert.equal(imported.profile.format, 'csv');
+  assert.equal(imported.profile.csvSeparator, ',');
+  assert.equal(imported.profile.encoding, 'utf-8');
+  const other = loadApp();
+  assert.equal(other.pfPaint.openProfileText(json), true);
+  assert.equal(other.pfPaint.state().format, 'csv');
+  assert.equal(other.pfPaint.state().csvSeparator, ',');
+  assert.equal(other.pfPaint.state().encoding, 'utf-8');
+  assert.equal(other.document.getElementById('pf-out-csv').checked, true);
+  assert.equal(other.document.getElementById('pf-csv-opts').hidden, false);
+  assert.equal(other.document.getElementById('pf-sep-comma').checked, true);
+  assert.equal(other.document.getElementById('pf-enc-utf8').checked, true);
+
+  const badSep = w.validateOutputProfile(Object.assign({}, saved.profile, { csvSeparator: '|' }));
+  assert.equal(badSep.ok, false);
+  assert.ok(badSep.errors.includes('The CSV separator must be a semicolon or a comma.'));
+  const badEnc = w.validateOutputProfile(Object.assign({}, saved.profile, { encoding: 'latin1' }));
+  assert.equal(badEnc.ok, false);
+  assert.ok(badEnc.errors.includes('The CSV encoding must be UTF-8 or Windows-1252.'));
+  const badFmt = w.validateOutputProfile(Object.assign({}, saved.profile, { format: 'pdf' }));
+  assert.equal(badFmt.ok, false);
+  assert.ok(badFmt.errors.includes('Choose CSV, XLS, or XLSX.'));
+
+  const table = w.buildOutputTable(Object.assign({}, saved.profile, { format: 'csv', csvSeparator: ',', encoding: 'utf-8' }), [['1234']], {}, {});
+  assert.equal(table.format, 'csv');
+  assert.equal(table.bytes[0], 0xEF);
+});
+
+test('profile consolidation honours off, light, full, and criteria fields', () => {
+  const w = loadApp();
+  const columns = [
+    { id: 't', header: 'Tariff', headerRow: 1, headerCol: 'A', type: 'metier-tarifnr', options: { paint: { group: 'group', digits: 8 } } },
+    { id: 'o', header: 'Origin', headerRow: 1, headerCol: 'B', type: 'metier-origins', options: { paint: { group: 'group' } } },
+    { id: 'g', header: 'Goods', headerRow: 1, headerCol: 'C', type: 'metier-goods', options: { paint: { group: 'join' } } },
+    { id: 'v', header: 'Value', headerRow: 1, headerCol: 'D', type: 'metier-value', options: { paint: { group: 'sum', decimals: 2, outFormat: 'number' } } },
+  ];
+  const records = [
+    { t: '11111111', o: 'FR', g: 'AAAA', v: '1.50' },
+    { t: '11111111', o: 'FR', g: 'BBBB', v: '2.25' },
+    { t: '11111111', o: 'DE', g: 'CCCC', v: '4.00' },
+  ];
+  const off = w.consolidateOutputRows({
+    name: 'Off', format: 'xlsx', repeatTypes: true, columns,
+    consolidation: { mode: 'off', maxChars: 256, keys: ['A1'] },
+  }, records).rows;
+  assert.equal(off.length, 3);
+
+  const full = w.consolidateOutputRows({
+    name: 'Full', format: 'xlsx', repeatTypes: true, columns,
+    consolidation: { mode: 'full', maxChars: 256, keys: ['A1', 'B1'] },
+  }, records).rows;
+  assert.equal(full.length, 2);
+  assert.equal(full[0].g, 'AAAA / BBBB');
+  assert.equal(full[0].v, '3.75');
+  assert.equal(full[1].o, 'DE');
+
+  const tariffOnly = w.consolidateOutputRows({
+    name: 'TariffOnly', format: 'xlsx', repeatTypes: true, columns,
+    consolidation: { mode: 'full', maxChars: 256, keys: ['A1'] },
+  }, records).rows;
+  assert.equal(tariffOnly.length, 1);
+  assert.equal(tariffOnly[0].v, '7.75');
+
+  const lightFit = w.consolidateOutputRows({
+    name: 'LightFit', format: 'xlsx', repeatTypes: true, columns,
+    consolidation: { mode: 'light', maxChars: 11, keys: ['A1', 'B1'] },
+  }, records).rows;
+  assert.equal(lightFit.length, 2);
+  assert.equal(lightFit[0].g, 'AAAA / BBBB');
+
+  const lightSplit = w.consolidateOutputRows({
+    name: 'LightSplit', format: 'xlsx', repeatTypes: true, columns,
+    consolidation: { mode: 'light', maxChars: 10, keys: ['A1', 'B1'] },
+  }, records).rows;
+  assert.equal(lightSplit.length, 3);
+  assert.equal(lightSplit[0].g, 'AAAA');
+  assert.equal(lightSplit[1].g, 'BBBB');
+  assert.equal(lightSplit[0].v, '3.75');
+  assert.equal(lightSplit[1].t, '11111111');
+
+  const badMode = w.validateOutputProfile({
+    name: 'Bad', format: 'xlsx', repeatTypes: true,
+    columns: [{ col: 'A', startRow: 1, header: 'HS', type: 'metier-tarifnr' }],
+    consolidation: { mode: 'medium', maxChars: 256, keys: [] },
+  });
+  assert.equal(badMode.ok, true);
+  assert.equal(badMode.profile.consolidation.mode, 'off');
+});
+
+test('a header in B3 can own a single cell in C3 without a row overflow', () => {
+  const w = loadApp();
+  const profile = {
+    name: 'Side', format: 'xlsx', repeatTypes: true,
+    consolidation: { mode: 'off', maxChars: 256, keys: [] },
+    columns: [
+      {
+        id: 'hs', col: 'A', startRow: 5, headerRow: 5, headerCol: 'A',
+        dataStartRow: 6, end: { mode: 'last' },
+        header: 'Tariff', type: 'metier-tarifnr', source: { kind: 'client' },
+      },
+      {
+        id: 'ref', col: 'C', startRow: 3, headerRow: 3, headerCol: 'B',
+        dataStartRow: 3, dataEndRow: 3, end: { mode: 'fixed', row: 3 },
+        header: 'Kundenreferenz:', type: 'metier-internal-reference',
+        source: { kind: 'ask' },
+      },
+    ],
+  };
+  const checked = w.validateOutputProfile(profile);
+  assert.equal(checked.ok, true, checked.errors.join('; '));
+  const clientRows = Array.from({ length: 50 }, (_, i) => [String(1000 + i)]);
+  const grid = w.renderOutputGrid(profile, clientRows, { hs: 0 }, { ref: 'SHIP-50' });
+  assert.equal(grid.ok, true, grid.errors.join('; '));
+  assert.equal(grid.errors.some(e => /do not fit/.test(e)), false);
+  assert.equal(grid.rows[2][1], 'Kundenreferenz:');
+  assert.equal(grid.rows[2][2], 'SHIP-50');
+  assert.equal(grid.rows[4][0], 'Tariff');
+  assert.equal(grid.rows[5][0], '00001000');
+  assert.equal(grid.rows[54][0], '00001049');
+  assert.equal(grid.rows[3][2], '');
+  const again = w.renderOutputGrid(profile, clientRows, { hs: 0 }, { ref: 'SHIP-50' });
+  assert.equal(again.rows[2][2], 'SHIP-50');
+
+  const repeating = w.renderOutputGrid({
+    name: 'Repeat', format: 'xlsx',
+    columns: [{ id: 'hs', col: 'A', startRow: 1, header: 'HS Code', type: 'metier-tarifnr' }],
+  }, [['1234'], ['8471300000']], { hs: 0 }, {});
+  assert.equal(repeating.rows[0][0], 'HS Code');
+  assert.equal(repeating.rows[1][0], '00001234');
+  assert.equal(repeating.rows[2][0], '8471300000');
+});
+
+test('painted side-by-side cells save exact coordinates and reopen', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('side-cell.xlsx'), 'side-cell.xlsx');
+  const state = w.pfPaint.state();
+  let header = state.headers.find(h => h.r === 2 && h.c === 1);
+  if (!header) {
+    header = { id: state.nextId++, r: 2, c: 1, label: 'Kundenreferenz:', type: '', source: 'client', fixedValue: '' };
+    state.headers.push(header);
+  }
+  header.label = 'Kundenreferenz:';
+  header.type = 'Internal reference';
+  header.source = 'ask';
+  state.blocks = state.blocks.filter(b => !(b.r1 === 2 && b.c1 === 2 && b.r2 === 2 && b.c2 === 2));
+  state.blocks.push({ id: state.nextBid++, kind: 'dt', r1: 2, c1: 2, r2: 2, c2: 2, rel: false, links: { 2: header.id }, manual: true });
+  const tariff = state.headers.find(h => h.label === 'Tariff');
+  tariff.type = 'Tariff number';
+  tariff.digits = 8;
+  tariff.zeros = true;
+  state.format = 'csv';
+  state.csvSeparator = ';';
+  state.encoding = 'windows-1252';
+  state.consolidation = { mode: 'light', maxChars: 40, keys: ['A5', 'B5'] };
+  const saved = w.pfPaint.profileForFile('SIDE');
+  assert.equal(saved.ok, true, (saved.errors || []).join('; '));
+  const ref = saved.profile.columns.find(c => c.header === 'Kundenreferenz:');
+  assert.equal(ref.headerRow, 3);
+  assert.equal(ref.headerCol, 'B');
+  assert.equal(ref.col, 'C');
+  assert.equal(ref.dataStartRow, 3);
+  assert.equal(ref.dataEndRow, 3);
+  assert.equal(ref.source.kind, 'ask');
+  assert.equal(saved.profile.format, 'csv');
+  assert.equal(saved.profile.consolidation.mode, 'light');
+  assert.equal(saved.profile.consolidation.maxChars, 40);
+  assert.deepEqual(saved.profile.consolidation.keys, ['A5', 'B5']);
+  const json = w.exportOutputFormat(saved.profile);
+  const other = loadApp();
+  assert.equal(other.pfPaint.openProfileText(json), true);
+  const again = other.pfPaint.state();
+  assert.equal(again.format, 'csv');
+  assert.equal(again.consolidation.mode, 'light');
+  assert.equal(again.consolidation.maxChars, 40);
+  assert.equal(again.headers.find(h => h.label === 'Kundenreferenz:').source, 'ask');
+  const block = again.blocks.find(b => b.kind === 'dt' && b.r1 === 2 && b.c1 === 2 && b.r2 === 2 && b.c2 === 2);
+  assert.ok(block);
+  const clientRows = Array.from({ length: 50 }, () => ['1234', 'FR', 'Lamp', '1', '24/12/2026', 'n']);
+  const grid = other.renderOutputGrid(saved.profile, clientRows, {}, { [ref.id]: 'ASKED' });
+  assert.equal(grid.errors.some(e => /do not fit/.test(e)), false);
+  assert.equal(grid.rows[2][1], 'Kundenreferenz:');
+  assert.equal(grid.rows[2][2], 'ASKED');
+});
+
+test('older profile files without the new settings still open and render', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
+  const tariff = w.pfPaint.state().headers.find(h => h.label === 'Tariff');
+  tariff.type = 'Tariff number';
+  tariff.digits = 8;
+  tariff.zeros = true;
+  const saved = w.pfPaint.profileForFile('LEGACY');
+  assert.equal(saved.ok, true, (saved.errors || []).join('; '));
+  const legacy = JSON.parse(w.exportOutputFormat(saved.profile));
+  delete legacy.consolidation;
+  delete legacy.layout.consolidation;
+  delete legacy.layout.format;
+  delete legacy.layout.csvSeparator;
+  delete legacy.layout.encoding;
+  legacy.format = 'xlsx';
+  legacy.csvSeparator = ';';
+  legacy.encoding = 'windows-1252';
+  legacy.columns.forEach(col => {
+    delete col.headerRow;
+    delete col.headerCol;
+    delete col.dataStartRow;
+    delete col.dataEndRow;
+  });
+  const other = loadApp();
+  assert.equal(other.pfPaint.openProfileText(JSON.stringify(legacy)), true);
+  assert.equal(other.pfPaint.state().format, 'xlsx');
+  assert.equal(other.pfPaint.state().headers.find(h => h.label === 'Tariff').type, 'Tariff number');
+  const grid = other.renderOutputGrid({
+    name: 'LegacyEngine', format: 'xlsx',
+    columns: [{ id: 'hs', col: 'A', startRow: 2, header: 'HS Code', type: 'metier-tarifnr' }],
+  }, [['1234'], ['99']], { hs: 0 }, {});
+  assert.equal(grid.rows[1][0], 'HS Code');
+  assert.equal(grid.rows[2][0], '00001234');
+  assert.equal(grid.rows[3][0], '00000099');
+  const grouped = other.consolidateOutputRows({
+    name: 'Painted', format: 'xlsx', repeatTypes: true,
+    columns: [
+      { id: 'a', type: 'metier-tarifnr', options: { paint: { group: 'group', digits: 8 } } },
+      { id: 'v', type: 'metier-value', options: { paint: { group: 'sum', decimals: 2 } } },
+    ],
+  }, [
+    { a: '11111111', v: '1.50' },
+    { a: '11111111', v: '2.25' },
+  ]).rows;
+  assert.equal(grouped.length, 1);
+  assert.equal(grouped[0].v, '3.75');
+});

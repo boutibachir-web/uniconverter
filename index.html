@@ -472,6 +472,15 @@ body.format-mode .hdr{display:none}
 #ph-format .fld>label.t{display:block;font-size:11px;font-weight:600;margin-bottom:5px}
 #pf-panel select,#pf-panel input[type=text],#pf-panel input[type=number],#pf-name{width:100%;height:30px;border:1px solid #D1D1D6;border-radius:7px;padding:0 8px;background:#fff}
 #ph-format .radio{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer}
+#pf-profile-bar{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 18px;padding:8px 16px;background:#fff;border-bottom:1px solid var(--pf-line)}
+#pf-profile-bar .pf-set{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+#pf-profile-bar .pf-set>span.t{font-size:11px;font-weight:650;color:#6E6E73;margin-right:2px}
+#pf-profile-bar label.opt{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;padding:3px 7px;border:1px solid var(--pf-line);border-radius:7px;background:#F7F7FA}
+#pf-profile-bar label.opt:has(input:checked){border-color:#B9D7FF;background:#F0F6FF}
+#pf-profile-bar input[type=number]{width:64px;height:26px;border:1px solid #D1D1D6;border-radius:7px;padding:0 6px}
+#pf-csv-opts[hidden],#pf-cons-extra[hidden],#pf-max-wrap[hidden]{display:none !important}
+#pf-cons-keys{display:flex;flex-wrap:wrap;gap:4px 8px;max-width:520px}
+#pf-cons-keys label{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}
 #pf-status{flex:0 0 52px;display:flex;align-items:center;gap:10px;padding:0 4px;font-size:12.5px}
 #pf-status .pill{padding:6px 12px;border-radius:8px}
 #pf-status.blocked .pill{background:#FFF3F0;color:#9B1D15;border:1px solid #FFD8D3}
@@ -564,6 +573,33 @@ body.format-mode .hdr{display:none}
       <button class="iconbtn" id="pf-redo" type="button" data-tip="Redo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3A3A3C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7 L20 12 L15 17"/><path d="M20 12 H9 A5 5 0 0 0 9 22 H13" transform="translate(0,-5)"/></svg></button>
       <button class="btn" id="pf-back" type="button">Back</button>
       <button class="btn" id="pf-other" type="button">Open another file</button>
+    </div>
+    <div id="pf-profile-bar">
+      <div class="pf-set" id="pf-out-set">
+        <span class="t">Output</span>
+        <label class="opt"><input type="radio" name="pf-format" id="pf-out-xlsx" value="xlsx" checked> XLSX</label>
+        <label class="opt"><input type="radio" name="pf-format" id="pf-out-csv" value="csv"> CSV</label>
+        <span id="pf-csv-opts" hidden>
+          <label class="opt"><input type="radio" name="pf-sep" id="pf-sep-semi" value=";" checked> ;</label>
+          <label class="opt"><input type="radio" name="pf-sep" id="pf-sep-comma" value=","> ,</label>
+          <label class="opt"><input type="radio" name="pf-enc" id="pf-enc-1252" value="windows-1252" checked> Windows-1252</label>
+          <label class="opt"><input type="radio" name="pf-enc" id="pf-enc-utf8" value="utf-8"> UTF-8</label>
+        </span>
+      </div>
+      <div class="pf-set" id="pf-cons-set">
+        <span class="t">Consolidation</span>
+        <label class="opt"><input type="radio" name="pf-cons" id="pf-cons-off" value="off" checked> Off</label>
+        <label class="opt"><input type="radio" name="pf-cons" id="pf-cons-light" value="light"> Light</label>
+        <label class="opt"><input type="radio" name="pf-cons" id="pf-cons-full" value="full"> Full</label>
+        <span id="pf-cons-extra" hidden>
+          <span id="pf-max-wrap" hidden>
+            <span class="t">Max characters</span>
+            <input type="number" id="pf-maxchars" min="1" step="1" value="256">
+          </span>
+          <span class="t">Criteria</span>
+          <span id="pf-cons-keys"></span>
+        </span>
+      </div>
     </div>
     <div id="pf-body">
       <div id="pf-rail"><div class="side">
@@ -5415,7 +5451,7 @@ function ofNormalizeBlock(block, mint) {
   else if (kind === 'client') source = { kind: 'client' };
   const options = Object.assign({}, ofDefaultOptions(type), b.options || {});
   if (type === 'metier-tarifnr') options.restoreLeadingZeros = options.restoreLeadingZeros !== false;
-  return {
+  const out = {
     id: b.id ? String(b.id) : (mint ? ofNewId('b') : ''),
     col: ofColumnLetter(b.col),
     startRow: Number(b.startRow),
@@ -5425,6 +5461,66 @@ function ofNormalizeBlock(block, mint) {
     type: type,
     options: options,
   };
+  if (ofIsRow(Number(b.headerRow))) out.headerRow = Number(b.headerRow);
+  if (b.headerCol != null && String(b.headerCol).trim() !== '') out.headerCol = ofColumnLetter(b.headerCol);
+  if (ofIsRow(Number(b.dataStartRow))) out.dataStartRow = Number(b.dataStartRow);
+  if (ofIsRow(Number(b.dataEndRow))) out.dataEndRow = Number(b.dataEndRow);
+  return out;
+}
+
+function ofNormalizeMaxChars(v) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n) || n < 1) return 256;
+  return n;
+}
+function ofNormalizeConsolidation(raw, profile) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+  if (!src) {
+    const keys = [];
+    const columns = profile && Array.isArray(profile.columns) ? profile.columns : [];
+    columns.forEach(col => {
+      if (col && col.options && col.options.paint && col.options.paint.group === 'group') {
+        keys.push(col.id || col.header || '');
+      }
+    });
+    return {
+      mode: profile && profile.repeatTypes && keys.length ? 'full' : 'off',
+      maxChars: 256,
+      keys: keys.filter(Boolean),
+    };
+  }
+  const mode = src.mode === 'light' || src.mode === 'full' || src.mode === 'off' ? src.mode : 'off';
+  const keys = Array.isArray(src.keys) ? src.keys.map(k => String(k || '')).filter(Boolean) : [];
+  return { mode: mode, maxChars: ofNormalizeMaxChars(src.maxChars), keys: keys };
+}
+function ofHeaderPos(block) {
+  const col = ofLetterToIndex(block.headerCol || block.col);
+  const row = ofIsRow(block.headerRow) ? block.headerRow : block.startRow;
+  return { row: row, col: col };
+}
+function ofDataSpan(block) {
+  const col = ofLetterToIndex(block.col);
+  if (ofIsRow(block.dataStartRow)) {
+    const start = block.dataStartRow;
+    const last = block.end && block.end.mode === 'last'
+      ? Infinity
+      : (ofIsRow(block.dataEndRow) ? block.dataEndRow : start);
+    return { col: col, start: start, end: last, single: last === start, exact: true };
+  }
+  const capacity = block.end && block.end.mode === 'fixed' ? Math.max(0, block.end.row - block.startRow) : Infinity;
+  if (block.end && block.end.mode === 'fixed' && capacity === 0) {
+    return { col: col, start: block.startRow, end: block.startRow, single: true, exact: false };
+  }
+  return {
+    col: col,
+    start: block.startRow + 1,
+    end: block.end && block.end.mode === 'fixed' ? block.end.row : Infinity,
+    single: false,
+    exact: false,
+  };
+}
+function ofIsSingleCellBlock(block) {
+  return ofDataSpan(block).single;
 }
 
 function ofNormalizeFixedRows(rows) {
@@ -5445,6 +5541,7 @@ function normalizeOutputProfile(profile) {
   };
   if (p.layout && typeof p.layout === 'object' && !Array.isArray(p.layout)) out.layout = p.layout;
   if (p.repeatTypes) out.repeatTypes = true;
+  out.consolidation = ofNormalizeConsolidation(p.consolidation, out);
   return out;
 }
 
@@ -5461,11 +5558,27 @@ function blankOutputProfile(name) {
 }
 
 function ofBlockRange(block) {
+  const span = ofDataSpan(block);
+  if (span.exact) {
+    return {
+      col: span.col,
+      start: span.start,
+      end: span.end,
+    };
+  }
   return {
     col: ofLetterToIndex(block.col),
     start: block.startRow,
     end: block.end && block.end.mode === 'fixed' ? block.end.row : Infinity,
   };
+}
+function ofHeaderHits(a, b) {
+  const ha = ofHeaderPos(a), hb = ofHeaderPos(b);
+  if (ha.col < 0 || hb.col < 0 || !ofIsRow(ha.row) || !ofIsRow(hb.row)) return false;
+  if (ha.row === hb.row && ha.col === hb.col) return true;
+  const da = ofDataSpan(a), db = ofDataSpan(b);
+  const headerOnData = (h, d) => d.col >= 0 && h.col === d.col && ofIsRow(h.row) && h.row >= d.start && (d.end === Infinity || h.row <= d.end);
+  return headerOnData(ha, db) || headerOnData(hb, da);
 }
 function ofRangesHit(a, b) {
   if (a.col < 0 || b.col < 0 || a.col !== b.col) return false;
@@ -5480,8 +5593,10 @@ function ofParkingError(fixedRows, blocks, candidate) {
   const range = ofBlockRange(candidate);
   if (range.col < 0 || !ofIsRow(range.start)) return '';
   if (fixedRows.length && range.start <= fixedRows.length) return 'These cells are already used.';
+  const header = ofHeaderPos(candidate);
+  if (fixedRows.length && ofIsRow(header.row) && header.row <= fixedRows.length) return 'These cells are already used.';
   for (const other of blocks) {
-    if (ofRangesHit(range, ofBlockRange(other))) return 'These cells are already used.';
+    if (ofRangesHit(range, ofBlockRange(other)) || ofHeaderHits(candidate, other)) return 'These cells are already used.';
   }
   return '';
 }
@@ -5500,6 +5615,14 @@ function validateOutputProfile(profile) {
   if (p.format !== 'csv' && p.format !== 'xls' && p.format !== 'xlsx') errors.push('Choose CSV, XLS, or XLSX.');
   if (p.csvSeparator !== ';' && p.csvSeparator !== ',') errors.push('The CSV separator must be a semicolon or a comma.');
   if (p.encoding !== 'utf-8' && p.encoding !== 'windows-1252') errors.push('The CSV encoding must be UTF-8 or Windows-1252.');
+  if (p.consolidation) {
+    if (p.consolidation.mode !== 'off' && p.consolidation.mode !== 'light' && p.consolidation.mode !== 'full') {
+      errors.push('Choose Off, Light, or Full consolidation.');
+    }
+    if (p.consolidation.mode === 'light' && !(Number(p.consolidation.maxChars) >= 1)) {
+      errors.push('Max characters must be a positive integer.');
+    }
+  }
   const seen = new Set();
   p.columns.forEach(block => {
     if (block.id) {
@@ -5508,9 +5631,14 @@ function validateOutputProfile(profile) {
     }
     if (ofLetterToIndex(block.col) < 0) errors.push('A block needs a column.');
     if (!ofIsRow(block.startRow)) errors.push('A block needs a start row.');
+    if (block.headerRow != null && !ofIsRow(block.headerRow)) errors.push('A header needs a row.');
+    if (block.headerCol && ofLetterToIndex(block.headerCol) < 0) errors.push('A header needs a column.');
+    if (block.dataStartRow != null && !ofIsRow(block.dataStartRow)) errors.push('A data cell needs a start row.');
     if (!block.end || (block.end.mode !== 'last' && block.end.mode !== 'fixed')) {
       errors.push('Choose a fixed cell or the last row of data.');
-    } else if (block.end.mode === 'fixed' && (!ofIsRow(block.end.row) || block.end.row < block.startRow)) {
+    } else if (block.end.mode === 'fixed' && (!ofIsRow(block.end.row) || (block.dataStartRow == null && block.end.row < block.startRow))) {
+      errors.push('The end cell is above the start cell.');
+    } else if (block.end.mode === 'fixed' && ofIsRow(block.dataStartRow) && ofIsRow(block.dataEndRow) && block.dataEndRow < block.dataStartRow) {
       errors.push('The end cell is above the start cell.');
     }
     if (block.source.kind !== 'client' && block.source.kind !== 'fixed' && block.source.kind !== 'ask') {
@@ -5814,15 +5942,59 @@ function applyOutputField(typeId, raw, options, context) {
   if (!opts.paint) return result;
   return ofPaintShape(typeId, result, opts.paint);
 }
-function groupPaintedRecords(columns, records) {
-  const keys = columns.filter(c => c.options && c.options.paint && c.options.paint.group === 'group');
+function ofColumnMatchesKey(col, key) {
+  const k = String(key || '');
+  if (!k) return false;
+  if (col.id && String(col.id) === k) return true;
+  if (col.header && String(col.header) === k) return true;
+  if (ofIsRow(col.headerRow) && col.headerCol) {
+    const cell = String(col.headerCol) + String(col.headerRow);
+    if (cell === k) return true;
+  }
+  return false;
+}
+function ofConsolidationKeys(columns, consolidation) {
+  const keys = consolidation && Array.isArray(consolidation.keys) ? consolidation.keys : [];
+  if (keys.length) return columns.filter(c => keys.some(k => ofColumnMatchesKey(c, k)));
+  return columns.filter(c => c.options && c.options.paint && c.options.paint.group === 'group');
+}
+function ofPackJoined(parts, maxChars) {
+  const sep = ' / ';
+  const pieces = [];
+  (parts || []).forEach(part => {
+    const text = String(part == null ? '' : part);
+    if (text && pieces.indexOf(text) < 0) pieces.push(text);
+  });
+  if (!maxChars) return [pieces.join(sep)];
+  const rows = [];
+  let cur = '';
+  pieces.forEach(piece => {
+    const next = cur ? cur + sep + piece : piece;
+    if (next.length <= maxChars) { cur = next; return; }
+    if (cur) rows.push(cur);
+    cur = piece.length > maxChars ? piece.slice(0, maxChars) : piece;
+  });
+  if (cur || !rows.length) rows.push(cur);
+  return rows;
+}
+function groupPaintedRecords(columns, records, consolidation) {
+  const conf = consolidation && typeof consolidation === 'object' ? consolidation : null;
+  if (conf && conf.mode === 'off') return records.map(rec => Object.assign({}, rec));
+  const keys = ofConsolidationKeys(columns, conf);
   if (!keys.length) return records.map(rec => Object.assign({}, rec));
-  const out = [];
+  const grouped = [];
+  const bags = [];
   const at = new Map();
   records.forEach(rec => {
     const key = keys.map(c => String(rec[c.id] ?? '')).join('\x01');
-    if (!at.has(key)) { at.set(key, out.length); out.push(Object.assign({}, rec)); return; }
-    const acc = out[at.get(key)];
+    if (!at.has(key)) {
+      at.set(key, grouped.length);
+      grouped.push(Object.assign({}, rec));
+      bags.push([rec]);
+      return;
+    }
+    const acc = grouped[at.get(key)];
+    bags[at.get(key)].push(rec);
     columns.forEach(c => {
       const role = c.options && c.options.paint ? (c.options.paint.group || 'first') : 'first';
       if (role === 'sum') {
@@ -5836,6 +6008,33 @@ function groupPaintedRecords(columns, records) {
         if (part && cur.split(' / ').indexOf(part) < 0) acc[c.id] = cur ? cur + ' / ' + part : part;
       }
     });
+  });
+  if (!conf || conf.mode !== 'light') return grouped;
+  const maxChars = ofNormalizeMaxChars(conf.maxChars);
+  const out = [];
+  grouped.forEach((acc, gi) => {
+    const joinCols = columns.filter(c => {
+      const role = c.options && c.options.paint ? (c.options.paint.group || 'first') : 'first';
+      return role === 'join';
+    });
+    const packed = {};
+    let splits = 1;
+    joinCols.forEach(c => {
+      const parts = bags[gi].map(rec => rec[c.id]);
+      packed[c.id] = ofPackJoined(parts, maxChars);
+      splits = Math.max(splits, packed[c.id].length);
+    });
+    for (let i = 0; i < splits; i++) {
+      const row = Object.assign({}, acc);
+      joinCols.forEach(c => { row[c.id] = packed[c.id][i] == null ? '' : packed[c.id][i]; });
+      if (i > 0) {
+        columns.forEach(c => {
+          const role = c.options && c.options.paint ? (c.options.paint.group || 'first') : 'first';
+          if (role === 'sum') row[c.id] = Number(0).toFixed(Math.max(0, Number(c.options.paint.decimals) || 0));
+        });
+      }
+      out.push(row);
+    }
   });
   return out;
 }
@@ -5863,14 +6062,19 @@ function renderOutputGrid(profile, clientRows, bindings, answers) {
 
   const placed = p.columns.map(block => {
     const col = ofLetterToIndex(block.col);
-    const capacity = block.end.mode === 'fixed' ? Math.max(0, block.end.row - block.startRow) : dataLen;
-    const used = Math.min(capacity, dataLen);
-    if (block.end.mode === 'fixed' && dataLen > capacity) {
-      errors.push('Column ' + block.col + ' ends at row ' + block.end.row + '. ' + (dataLen - capacity) + ' rows do not fit.');
+    const span = ofDataSpan(block);
+    const header = ofHeaderPos(block);
+    const single = span.single;
+    const capacity = single ? 1 : (span.end === Infinity ? dataLen : Math.max(0, span.end - span.start + 1));
+    const used = single ? 1 : Math.min(capacity, dataLen);
+    if (!single && span.end !== Infinity && dataLen > capacity) {
+      errors.push('Column ' + block.col + ' ends at row ' + span.end + '. ' + (dataLen - capacity) + ' rows do not fit.');
     }
     if (col >= 0) maxC = Math.max(maxC, col + 1);
-    if (ofIsRow(block.startRow)) maxR = Math.max(maxR, block.startRow + used);
-    return { block: block, col: col, used: used };
+    if (header.col >= 0) maxC = Math.max(maxC, header.col + 1);
+    if (ofIsRow(header.row)) maxR = Math.max(maxR, header.row);
+    if (ofIsRow(span.start)) maxR = Math.max(maxR, span.start + Math.max(0, used - 1));
+    return { block: block, col: col, used: used, span: span, header: header, single: single };
   });
 
   const grid = Array.from({ length: maxR }, () => Array(maxC).fill(''));
@@ -5889,18 +6093,20 @@ function renderOutputGrid(profile, clientRows, bindings, answers) {
 
   const cellErrors = [];
   placed.forEach(item => {
-    if (item.col < 0 || !ofIsRow(item.block.startRow)) return;
-    const headerIndex = item.block.startRow - 1;
-    if (headerIndex >= 0 && headerIndex < grid.length) grid[headerIndex][item.col] = item.block.header;
+    if (item.col < 0 || !ofIsRow(item.span.start)) return;
+    const headerIndex = item.header.row - 1;
+    if (headerIndex >= 0 && headerIndex < grid.length && item.header.col >= 0) {
+      grid[headerIndex][item.header.col] = item.block.header;
+    }
     for (let i = 0; i < item.used; i++) {
       const raw = ofRawFor(item.block, i, rowsIn, bind, ans);
       const applied = applyOutputField(item.block.type, raw, item.block.options, { origin: originAt[i] || '', rowIndex: i });
-      const at = item.block.startRow + i;
+      const at = item.span.start - 1 + i;
       if (at >= 0 && at < grid.length) grid[at][item.col] = applied.value == null ? '' : applied.value;
       if (applied.error) {
         cellErrors.push({
           column: item.block.col,
-          row: item.block.startRow + 1 + i,
+          row: item.span.start + i,
           type: item.block.type,
           error: applied.error,
         });
@@ -5908,27 +6114,29 @@ function renderOutputGrid(profile, clientRows, bindings, answers) {
     }
   });
   if (p.repeatTypes) {
-    const count = placed.reduce((max, item) => Math.max(max, item.used), 0);
+    const repeating = placed.filter(item => !item.single);
+    const count = repeating.reduce((max, item) => Math.max(max, item.used), 0);
     const records = [];
     for (let i = 0; i < count; i++) {
       const rec = {};
-      placed.forEach(item => {
-        if (i < item.used && item.col >= 0) rec[item.block.id] = grid[item.block.startRow + i][item.col];
+      repeating.forEach(item => {
+        if (i < item.used && item.col >= 0) rec[item.block.id] = grid[item.span.start - 1 + i][item.col];
       });
       records.push(rec);
     }
-    const grouped = groupPaintedRecords(p.columns, records);
-    placed.forEach(item => {
+    const grouped = groupPaintedRecords(p.columns, records, p.consolidation);
+    repeating.forEach(item => {
       if (item.col < 0) return;
       for (let i = 0; i < item.used; i++) {
-        const at = item.block.startRow + i;
+        const at = item.span.start - 1 + i;
         if (grid[at]) grid[at][item.col] = '';
       }
     });
     grouped.forEach((rec, i) => {
-      placed.forEach(item => {
+      repeating.forEach(item => {
         if (item.col < 0) return;
-        const at = item.block.startRow + i;
+        const at = item.span.start - 1 + i;
+        while (grid.length <= at) grid.push(Array(maxC).fill(''));
         if (grid[at]) grid[at][item.col] = rec[item.block.id] == null ? '' : rec[item.block.id];
       });
     });
@@ -6022,7 +6230,7 @@ function ofFirstOfType(profile, map, typeId) {
 function consolidateOutputRows(profile, records, mode) {
   const p = normalizeOutputProfile(profile);
   const list = Array.isArray(records) ? records : [];
-  if (p.repeatTypes) return { rows: groupPaintedRecords(p.columns, list.map(rec => ofRecordMap(p, rec))), skipped: 0 };
+  if (p.repeatTypes) return { rows: groupPaintedRecords(p.columns, list.map(rec => ofRecordMap(p, rec)), p.consolidation), skipped: 0 };
   const ldRows = [];
   const firstByKey = new Map();
   let skipped = 0;
@@ -6137,7 +6345,9 @@ function loadWorkbook(wb,name){
   }
   S={name,sheetName:sn,R,C,cells,headers:[],blocks:[],nextId:1,nextBid:1,
      tool:"ptr",openHid:null,hist:[],fut:[],ext:(name.split(".").pop()||"").toUpperCase(),
-     tableStart:-1,tableEnd:-1,headerRow:-1,lastContentRow:0,fresh:new Set(),profileName:""};
+     tableStart:-1,tableEnd:-1,headerRow:-1,lastContentRow:0,fresh:new Set(),profileName:"",
+     format:"xlsx",csvSeparator:";",encoding:"windows-1252",
+     consolidation:{mode:"off",maxChars:256,keys:[]}};
   S.cells.forEach((row,r)=>{if(row)S.lastContentRow=r});
   S.widths=computeWidths();
   detect();
@@ -6156,6 +6366,14 @@ function showEditor(){
   pf$("pf-fname").textContent=S.name;pf$("pf-fext").textContent=S.ext;
   showProfileTitle();
   renderAll();
+}
+function applyProfileSettings(profile){
+  if(!S||!profile)return;
+  const lay=profile.layout||{};
+  S.format=profile.format==="csv"||lay.format==="csv"?"csv":"xlsx";
+  S.csvSeparator=profile.csvSeparator===","||lay.csvSeparator===","?",":";";
+  S.encoding=profile.encoding==="utf-8"||lay.encoding==="utf-8"?"utf-8":"windows-1252";
+  S.consolidation=ofNormalizeConsolidation(profile.consolidation||lay.consolidation, profile);
 }
 function isProfileFile(file){return /\.json$/i.test(file&&file.name||"")}
 function loadFile(file){
@@ -6334,7 +6552,14 @@ function carve(X,exceptId){
   }
   S.blocks=out;
 }
-function dropHeader(h){S.headers=S.headers.filter(x=>x!==h);if(S.openHid===h.id)S.openHid=null}
+function dropHeader(h){
+  S.headers=S.headers.filter(x=>x!==h);
+  if(S.openHid===h.id)S.openHid=null;
+  if(S.consolidation&&Array.isArray(S.consolidation.keys)){
+    const gone=headerCellKey(h);
+    S.consolidation.keys=S.consolidation.keys.filter(k=>k!==gone&&k!==h.label&&k!==String(h.id));
+  }
+}
 function nearestHeaderAbove(c,r){let best=null;for(const h of S.headers)if(h.c===c&&h.r<r&&(!best||h.r>best.r))best=h;return best}
 function nearestHeaderLeft(r,c){let best=null;for(const h of S.headers)if(h.r===r&&h.c<c&&(!best||h.c>best.c))best=h;return best}
 // a freshly painted header re-adopts data that lost its header
@@ -6348,8 +6573,8 @@ function relink(h){
 }
 
 /* ---------------- history ---------------- */
-const snap=()=>JSON.stringify({h:S.headers,b:S.blocks,n:S.nextId,g:S.nextBid});
-function restore(s){const o=JSON.parse(s);S.headers=o.h;S.blocks=o.b;S.nextId=o.n;S.nextBid=o.g;if(S.openHid&&!headerById(S.openHid))S.openHid=null}
+const snap=()=>JSON.stringify({h:S.headers,b:S.blocks,n:S.nextId,g:S.nextBid,f:S.format,s:S.csvSeparator,e:S.encoding,c:S.consolidation});
+function restore(s){const o=JSON.parse(s);S.headers=o.h;S.blocks=o.b;S.nextId=o.n;S.nextBid=o.g;if(o.f)S.format=o.f;if(o.s)S.csvSeparator=o.s;if(o.e)S.encoding=o.e;if(o.c)S.consolidation=o.c;if(S.openHid&&!headerById(S.openHid))S.openHid=null}
 function pushHist(pre){S.hist.push(pre||snap());if(S.hist.length>100)S.hist.shift();S.fut=[]}
 function undo(){if(PEND){cancelPending();return}if(!S.hist.length)return;S.fut.push(snap());restore(S.hist.pop());renderAll()}
 function redo(){if(PEND)cancelPending(true);if(!S.fut.length)return;S.hist.push(snap());restore(S.fut.pop());renderAll()}
@@ -6372,13 +6597,15 @@ function applyRect(tool,q){
     return null;
   }
   if(tool==="dt"){
-    if(!rangeHasFilled(q))return null;
     const links={};
+    const single=q.r1===q.r2&&q.c1===q.c2;
     for(let c=q.c1;c<=q.c2;c++){
       let h=null;
       const sel=S.selHid?headerById(S.selHid):null;
+      // a selected header can own a single cell anywhere on the sheet
+      if(sel&&single)h=sel;
       // selected header (chosen with the pointer) wins if it is above in this column or left on this row
-      if(sel&&((sel.c===c&&sel.r<q.r1)||(q.r1===q.r2&&sel.r===q.r1&&sel.c<c)))h=sel;
+      if(!h&&sel&&((sel.c===c&&sel.r<q.r1)||(q.r1===q.r2&&sel.r===q.r1&&sel.c<c)))h=sel;
       if(!h)h=nearestHeaderAbove(c,q.r1);
       // whole-column paints start at row 0: the header of the column lies INSIDE the range -> link to the lowest header above the data rows
       if(!h){let best=null;for(const x of S.headers)if(x.c===c&&x.r>=q.r1&&x.r<q.r2&&(!best||x.r>best.r))best=x;h=best}
@@ -6389,7 +6616,7 @@ function applyRect(tool,q){
     // "already data" only counts if the link is the same AND the cells are visibly data (a dangling link = red = not painted)
     const own=owners();let same=true;
     for(let r=q.r1;r<=q.r2&&same;r++)for(let c=q.c1;c<=q.c2;c++){
-      if(!filled(r,c)||headerAt(r,c))continue;
+      if(headerAt(r,c))continue;
       const o=own.get(K(r,c));
       const want=links[c]||null, have=(o&&o.kind==="dt")?(o.h?o.h.id:null):undefined;
       if(!(o&&o.kind==="dt"&&have===want)){same=false;break}
@@ -6707,10 +6934,45 @@ function computeFresh(){
     if(sig(stroke.preOwn.get(k))!==sig(CUR.own.get(k))){S.fresh.add(k);stroke.shown.add(k)}
   }
 }
+function headerCellKey(h){return colL(h.c)+(h.r+1)}
+function syncConsolidationKeys(){
+  if(!S.consolidation)S.consolidation={mode:"off",maxChars:256,keys:[]};
+  const live=new Set(S.headers.map(headerCellKey));
+  S.consolidation.keys=(S.consolidation.keys||[]).filter(k=>live.has(k)||S.headers.some(h=>h.label===k||String(h.id)===k));
+}
+function renderProfileBar(){
+  if(!S)return;
+  if(!S.format)S.format="xlsx";
+  if(!S.csvSeparator)S.csvSeparator=";";
+  if(!S.encoding)S.encoding="windows-1252";
+  if(!S.consolidation)S.consolidation={mode:"off",maxChars:256,keys:[]};
+  syncConsolidationKeys();
+  const csv=S.format==="csv";
+  pf$("pf-out-xlsx").checked=!csv;
+  pf$("pf-out-csv").checked=csv;
+  pf$("pf-csv-opts").hidden=!csv;
+  pf$("pf-sep-semi").checked=S.csvSeparator!==",";
+  pf$("pf-sep-comma").checked=S.csvSeparator===",";
+  pf$("pf-enc-1252").checked=S.encoding!=="utf-8";
+  pf$("pf-enc-utf8").checked=S.encoding==="utf-8";
+  const mode=S.consolidation.mode||"off";
+  pf$("pf-cons-off").checked=mode==="off";
+  pf$("pf-cons-light").checked=mode==="light";
+  pf$("pf-cons-full").checked=mode==="full";
+  pf$("pf-cons-extra").hidden=mode==="off";
+  pf$("pf-max-wrap").hidden=mode!=="light";
+  pf$("pf-maxchars").value=String(ofNormalizeMaxChars(S.consolidation.maxChars));
+  const keys=new Set(S.consolidation.keys||[]);
+  pf$("pf-cons-keys").innerHTML=S.headers.slice().sort((a,b)=>a.r-b.r||a.c-b.c).map(h=>{
+    const key=headerCellKey(h);
+    const on=keys.has(key)||keys.has(h.label)||keys.has(String(h.id));
+    return `<label><input type="checkbox" data-cons-key="${esc(key)}" ${on?"checked":""}> ${esc(h.label||key)}</label>`;
+  }).join("")||"<span>No headers yet</span>";
+}
 function renderAll(){
   CUR.zc={};CUR.own=owners();CUR.un=computeUnassigned(CUR.own);CUR.num=numberHeaders();
   computeFresh();
-  renderPalette();renderGrid();renderPanel();renderStatus();applyCursor();
+  renderPalette();renderGrid();renderPanel();renderProfileBar();renderStatus();applyCursor();
 }
 
 /* ---------------- output ---------------- */
@@ -6940,6 +7202,28 @@ document.addEventListener("keydown",e=>{
 pf$("pf-undo").onclick=undo;pf$("pf-redo").onclick=redo;
 pf$("pf-down").onclick=downloadTest;
 pf$("pf-save").onclick=openSave;
+pf$("pf-profile-bar").addEventListener("change",e=>{
+  if(!S)return;
+  if(e.target.name==="pf-format"){pushHist();S.format=e.target.value==="csv"?"csv":"xlsx";renderAll();return}
+  if(e.target.name==="pf-sep"){pushHist();S.csvSeparator=e.target.value===","?",":";";renderAll();return}
+  if(e.target.name==="pf-enc"){pushHist();S.encoding=e.target.value==="utf-8"?"utf-8":"windows-1252";renderAll();return}
+  if(e.target.name==="pf-cons"){pushHist();if(!S.consolidation)S.consolidation={mode:"off",maxChars:256,keys:[]};S.consolidation.mode=e.target.value;renderAll();return}
+  if(e.target.dataset.consKey){
+    pushHist();
+    if(!S.consolidation)S.consolidation={mode:"off",maxChars:256,keys:[]};
+    const key=e.target.dataset.consKey;
+    const keys=new Set(S.consolidation.keys||[]);
+    if(e.target.checked)keys.add(key);else keys.delete(key);
+    S.consolidation.keys=[...keys];
+    renderAll();
+  }
+});
+pf$("pf-profile-bar").addEventListener("input",e=>{
+  if(!S||e.target.id!=="pf-maxchars")return;
+  const n=Math.round(Number(e.target.value));
+  if(!S.consolidation)S.consolidation={mode:"light",maxChars:256,keys:[]};
+  if(Number.isFinite(n)&&n>=1)S.consolidation.maxChars=n;
+});
 pf$("pf-dlg-close").onclick=()=>pf$("pf-dlg").close();
 pf$("pf-dlg-ok").onclick=confirmSave;
 pf$("pf-status").addEventListener("click",e=>{
@@ -7027,15 +7311,18 @@ function pfToEngine(profileName){
   const columns=[];
   for(const h of S.headers.slice().sort((a,b)=>a.r-b.r||a.c-b.c)){
     if(!h.type)continue;
-    let dataCol=h.c,r2=h.r,rel=false;
+    let dataCol=h.c,r1=h.r+1,r2=h.r,rel=false,found=false;
     for(const b of S.blocks){
       if(b.kind!=="dt")continue;
       for(let c=b.c1;c<=b.c2;c++){
         if(b.links[c]!==h.id)continue;
         const q=eff(b);
-        dataCol=c;r2=Math.max(r2,q.r2);if(b.rel)rel=true;
+        if(!found){dataCol=c;r1=q.r1;r2=q.r2;found=true}
+        else{r1=Math.min(r1,q.r1);r2=Math.max(r2,q.r2)}
+        if(b.rel)rel=true;
       }
     }
+    if(!found){r1=h.r+1;r2=h.r}
     const typeId=PF_TYPE[h.type]||"metier-other";
     const options={};
     if(typeId==="metier-tarifnr"){options.restoreLeadingZeros=h.zeros!==false;options.padTo=h.zeros!==false?(h.padTo||zerosTarget(h)):0}
@@ -7054,19 +7341,32 @@ function pfToEngine(profileName){
       group:h.group||"first",
       firstRow:!!h.firstRow
     };
+    const dataStart=r1+1, dataEnd=Math.max(r1,r2)+1;
     columns.push({
       col:colL(dataCol),
       startRow:h.r+1,
-      end:rel?{mode:"last"}:{mode:"fixed",row:Math.max(h.r,r2)+1},
+      headerRow:h.r+1,
+      headerCol:colL(h.c),
+      dataStartRow:dataStart,
+      dataEndRow:rel?undefined:dataEnd,
+      end:rel?{mode:"last"}:{mode:"fixed",row:dataEnd},
       header:h.label,
       source:h.source==="fixed"?{kind:"fixed",value:h.fixedValue}:h.source==="ask"?{kind:"ask"}:{kind:"client"},
       type:typeId,
       options:options
     });
   }
+  const consolidation=S.consolidation||{mode:"off",maxChars:256,keys:[]};
   return {
-    name:profileName,format:"xlsx",csvSeparator:";",encoding:"windows-1252",fixedRows:[],repeatTypes:true,columns:columns,
-    layout:{file:S.name,sheet:S.sheetName,headers:S.headers,blocks:S.blocks,nextId:S.nextId,nextBid:S.nextBid,tableStart:S.tableStart,tableEnd:S.tableEnd,headerRow:S.headerRow,R:S.R,C:S.C,cells:packCells()}
+    name:profileName,
+    format:S.format==="csv"?"csv":"xlsx",
+    csvSeparator:S.csvSeparator===","?",":";",
+    encoding:S.encoding==="utf-8"?"utf-8":"windows-1252",
+    consolidation:{mode:consolidation.mode||"off",maxChars:ofNormalizeMaxChars(consolidation.maxChars),keys:(consolidation.keys||[]).slice()},
+    fixedRows:[],repeatTypes:true,columns:columns,
+    layout:{file:S.name,sheet:S.sheetName,headers:S.headers,blocks:S.blocks,nextId:S.nextId,nextBid:S.nextBid,tableStart:S.tableStart,tableEnd:S.tableEnd,headerRow:S.headerRow,R:S.R,C:S.C,cells:packCells(),
+      format:S.format==="csv"?"csv":"xlsx",csvSeparator:S.csvSeparator===","?",":";",encoding:S.encoding==="utf-8"?"utf-8":"windows-1252",
+      consolidation:{mode:consolidation.mode||"off",maxChars:ofNormalizeMaxChars(consolidation.maxChars),keys:(consolidation.keys||[]).slice()}}
   };
 }
 function packCells(){
@@ -7141,7 +7441,11 @@ function openStoredProfile(profile){
   const name=lay.file||profile.name||"profile";
   S={name:name,sheetName:lay.sheet||"",R:R,C:C,cells:cells,headers:[],blocks:[],nextId:1,nextBid:1,
      tool:"ptr",openHid:null,hist:[],fut:[],ext:(String(name).split(".").pop()||"").toUpperCase(),
-     tableStart:-1,tableEnd:-1,headerRow:-1,lastContentRow:last,fresh:new Set(),profileName:profile.name||""};
+     tableStart:-1,tableEnd:-1,headerRow:-1,lastContentRow:last,fresh:new Set(),profileName:profile.name||"",
+     format:profile.format==="csv"||lay.format==="csv"?"csv":"xlsx",
+     csvSeparator:profile.csvSeparator===","||lay.csvSeparator===","?",":";",
+     encoding:profile.encoding==="utf-8"||lay.encoding==="utf-8"?"utf-8":"windows-1252",
+     consolidation:ofNormalizeConsolidation(profile.consolidation||lay.consolidation, profile)};
   applyLayout(lay);
   S.widths=computeWidths();
   showOpenError("");

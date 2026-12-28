@@ -560,3 +560,134 @@ test('save a profile file, open it, save again, reject a broken file', async ({ 
   await expect(page.locator('#pType')).toHaveValue('');
   await page.screenshot({ path: path.join(shots, 'open-drop-starts-new.png') });
 });
+
+test('profile format, consolidation, and a side-by-side cell survive save and open', async ({ page }) => {
+  test.setTimeout(120000);
+  fs.mkdirSync(shots, { recursive: true });
+  const errors = [];
+  page.on('pageerror', err => errors.push(String(err)));
+  page.on('console', msg => {
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    if (/Failed to load resource: net::ERR_FAILED/.test(text)) return;
+    errors.push(text);
+  });
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.screenshot({ path: path.join(shots, 'engine-landing-before.png') });
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/side-cell.xlsx'));
+  await expect(page.locator('#pf-editor')).toBeVisible();
+  await expect(page.locator('#pf-grid td', { hasText: 'Kundenreferenz:' })).toBeVisible();
+  await page.screenshot({ path: path.join(shots, 'engine-before-paint.png') });
+
+  const headerCell = page.locator('#pf-grid td[data-r="2"][data-c="1"]');
+  if (!(await headerCell.evaluate(el => el.classList.contains('hd')))) {
+    await tool(page, 'hd');
+    await stroke(page, mid(await box(headerCell)));
+  }
+  await expect(headerCell).toHaveClass(/hd/);
+  await page.locator('#pf-palette [data-tool="ptr"]').click();
+  await headerCell.click();
+  await expect(page.locator('#pType')).toBeVisible();
+  await page.locator('#pType').selectOption('Internal reference');
+  await page.locator('input[name="src"][value="ask"]').check();
+
+  await page.locator('#pf-palette [data-tool="ptr"]').click();
+  await headerCell.click();
+  await tool(page, 'dt');
+  const dataCell = page.locator('#pf-grid td[data-r="2"][data-c="2"]');
+  await stroke(page, mid(await box(dataCell)));
+  await expect(dataCell).toHaveClass(/dt/);
+
+  await page.locator('#pf-palette [data-tool="ptr"]').click();
+  await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
+  await page.locator('#pType').selectOption('Tariff number');
+  await page.locator('#pf-grid td.hd', { hasText: 'Origin' }).click();
+  await page.locator('#pType').selectOption('Country of origin');
+  await page.locator('#pf-grid td.hd', { hasText: 'Goods' }).click();
+  await page.locator('#pType').selectOption('Goods description');
+  await page.locator('#pf-more').locator('summary').click();
+  await page.locator('#pGroup').selectOption('join');
+  await page.locator('#pf-grid td.hd', { hasText: 'Value' }).click();
+  await page.locator('#pType').selectOption('Value');
+  await page.locator('#pf-grid td.hd', { hasText: 'Invoice date' }).click();
+  await page.locator('#pType').selectOption('Invoice date');
+  await page.locator('#pf-grid td.hd', { hasText: 'Note' }).click();
+  await page.locator('#pType').selectOption('Other');
+
+  await page.locator('#pf-out-csv').check();
+  await expect(page.locator('#pf-csv-opts')).toBeVisible();
+  await page.locator('#pf-sep-comma').check();
+  await page.locator('#pf-enc-utf8').check();
+  await page.locator('#pf-out-xlsx').check();
+  await expect(page.locator('#pf-csv-opts')).toBeHidden();
+  await page.locator('#pf-out-csv').check();
+  await page.locator('#pf-sep-semi').check();
+  await page.locator('#pf-enc-1252').check();
+
+  await page.locator('#pf-cons-light').check();
+  await expect(page.locator('#pf-maxchars')).toBeVisible();
+  await page.locator('#pf-maxchars').fill('40');
+  await page.locator('#pf-maxchars').press('Tab');
+  const tariffKey = page.locator('#pf-cons-keys input[data-cons-key="A5"]');
+  const originKey = page.locator('#pf-cons-keys input[data-cons-key="B5"]');
+  if (!(await tariffKey.isChecked())) await tariffKey.check();
+  if (!(await originKey.isChecked())) await originKey.check();
+  await page.locator('#pf-cons-full').check();
+  await expect(page.locator('#pf-max-wrap')).toBeHidden();
+  await page.locator('#pf-cons-light').check();
+  await expect(page.locator('#pf-maxchars')).toHaveValue('40');
+  await page.screenshot({ path: path.join(shots, 'engine-configured.png') });
+
+  await expect(page.locator('#pf-save')).toBeEnabled();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#pf-save').click();
+  await page.locator('#pf-name').fill('SIDEBY');
+  await page.locator('#pf-dlg-ok').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('SIDEBY.ucprofile.json');
+  const savedFile = path.join(root, 'test-results', 'SIDEBY.ucprofile.json');
+  await download.saveAs(savedFile);
+  const packed = JSON.parse(fs.readFileSync(savedFile, 'utf8'));
+  expect(packed.format).toBe('csv');
+  expect(packed.csvSeparator).toBe(';');
+  expect(packed.encoding).toBe('windows-1252');
+  expect(packed.consolidation.mode).toBe('light');
+  expect(packed.consolidation.maxChars).toBe(40);
+  expect(packed.consolidation.keys).toEqual(expect.arrayContaining(['A5', 'B5']));
+  const ref = packed.columns.find(c => c.header === 'Kundenreferenz:');
+  expect(ref.headerRow).toBe(3);
+  expect(ref.headerCol).toBe('B');
+  expect(ref.col).toBe('C');
+  expect(ref.dataStartRow).toBe(3);
+  expect(ref.dataEndRow).toBe(3);
+  expect(ref.source.kind).toBe('ask');
+  expect(await page.evaluate(() => localStorage.getItem('ld_output_formats_v1'))).toBe(null);
+  await page.screenshot({ path: path.join(shots, 'engine-saved.png') });
+
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('#pf-open').click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles(savedFile);
+  await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: SIDEBY');
+  await expect(page.locator('#pf-out-csv')).toBeChecked();
+  await expect(page.locator('#pf-csv-opts')).toBeVisible();
+  await expect(page.locator('#pf-sep-semi')).toBeChecked();
+  await expect(page.locator('#pf-enc-1252')).toBeChecked();
+  await expect(page.locator('#pf-cons-light')).toBeChecked();
+  await expect(page.locator('#pf-maxchars')).toHaveValue('40');
+  await expect(page.locator('#pf-cons-keys input[data-cons-key="A5"]')).toBeChecked();
+  await expect(page.locator('#pf-cons-keys input[data-cons-key="B5"]')).toBeChecked();
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"]')).toHaveClass(/hd/);
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="2"]')).toHaveClass(/dt/);
+  await page.locator('#pf-grid td[data-r="2"][data-c="1"]').click();
+  await expect(page.locator('#pType')).toHaveValue('Internal reference');
+  await expect(page.locator('input[name="src"][value="ask"]')).toBeChecked();
+  await page.screenshot({ path: path.join(shots, 'engine-reopened.png') });
+  expect(errors, errors.join('\n')).toEqual([]);
+});
