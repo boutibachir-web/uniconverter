@@ -497,7 +497,8 @@ body.format-mode .hdr{display:none}
 #ph-format .hdl.assign{cursor:crosshair;box-shadow:0 0 0 2px rgba(255,255,255,.95),0 0 0 3px rgba(11,63,133,.28),0 1px 2px rgba(11,63,133,.10)}
 #ph-format .hdl.assign:hover,#ph-format .hdl.stop:hover,#ph-format .hdl.rel:hover{background:#fff;box-shadow:0 2px 6px rgba(11,63,133,.18);transform:translateY(-1px)}
 #ph-format .hdl.assign:hover{box-shadow:0 0 0 2px rgba(255,255,255,.95),0 0 0 3px rgba(11,63,133,.38),0 2px 6px rgba(11,63,133,.18)}
-#ph-format .hdl.assign svg,#ph-format .hdl.stop svg,#ph-format .hdl.rel svg{display:block;width:11px;height:11px}
+#ph-format .hdl.assign svg,#ph-format .hdl.rel svg{display:block;width:11px;height:11px}
+#ph-format .hdl.stop svg{display:block;width:13px;height:13px}
 #pf-assign-arrow{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:visible}
 #pf-assign-arrow[hidden]{display:none !important}
 #ph-format .grid td.pv-assign{box-shadow:inset 0 0 0 2px #0B3F85;background:#D4E7FB}
@@ -6832,7 +6833,7 @@ function fartherUnlim(b,r,c,last){
 function assignIcon(){return `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="2.4" fill="currentColor"/></svg>`}
 function infIcon(){return `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8c-1.1-1.8-2.2-2.7-3.4-2.7C3.2 5.3 2.2 6.5 2.2 8s1 2.7 2.4 2.7C5.8 10.7 6.9 9.8 8 8c1.1-1.8 2.2-2.7 3.4-2.7 1.4 0 2.4 1.2 2.4 2.7s-1 2.7-2.4 2.7C10.2 10.7 9.1 9.8 8 8z"/></svg>`}
 function unlimGroupKey(b){
-  if(!b.manual)return "b:"+b.id;
+  if(!b.manual){const q=eff(b);return "auto:"+q.r1+":"+q.r2+":"+(b.udir||(b.rel?"down":""))}
   const hid=Object.values(b.links||{}).find(id=>headerById(id));
   return "h:"+(hid||b.id)+"|"+(b.udir|| (b.rel?"down":""));
 }
@@ -6869,11 +6870,7 @@ function placeRelPins(){
   }
 }
 
-function stopIcon(){return `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 2.4v7.4"/><path d="M4.2 12.2h7.6"/></svg>`}
-function cellInUnlimited(r,c){
-  for(const b of S.blocks){if(!b.rel&&!b.unlim)continue;const q=eff(b);if(r>=q.r1&&r<=q.r2&&c>=q.c1&&c<=q.c2)return true}
-  return false;
-}
+function stopIcon(){return `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8v6.1" stroke="#0b3f85" stroke-width="1.6" stroke-linecap="round"/><path d="M5.1 6.1 8 9.2 10.9 6.1" fill="none" stroke="#0b3f85" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.2 12.8h9.6" stroke="#0b3f85" stroke-width="1.6" stroke-linecap="round"/></svg>`}
 function renderGrid(){
   const own=CUR.own,num=CUR.num,fresh=S.fresh;
   const rows=visibleRows(CUR.un);
@@ -6882,7 +6879,6 @@ function renderGrid(){
   for(const b of S.blocks){const q=eff(b);
     if(b.rel||b.unlim)continue; // unlimited blocks: pinned mark drawn by placeRelPins()
     if(q.r2>=S.R-1)continue;
-    if(cellInUnlimited(q.r2,q.c2))continue;
     const html=`<span class="hdl stop ${b.kind==="ig"?"ig":""}" data-bid="${b.id}" title="Data must stop here">${stopIcon()}</span>`;
     handles.set(K(q.r2,q.c2),(handles.get(K(q.r2,q.c2))||"")+html);
     if(q.c1===0&&q.c2===S.C-1)rowHandles.set(q.r2,html);
@@ -7293,18 +7289,49 @@ function uniqueAssignCells(cells){
   for(const cell of cells){const k=K(cell.r,cell.c);if(seen.has(k))continue;seen.add(k);out.push(cell)}
   return out;
 }
-function mergeHeaderUnlimited(hid){
-  const mine=S.blocks.filter(b=>b.kind==="dt"&&b.manual&&(b.rel||b.unlim)&&Object.values(b.links||{}).includes(hid));
-  if(mine.length<2)return;
-  const cells=[];
-  for(const b of mine){const q=eff(b);for(let r=q.r1;r<=q.r2;r++)for(let c=q.c1;c<=q.c2;c++)if(b.links[c]===hid&&!headerAt(r,c))cells.push({r,c})}
-  const ids=new Set(mine.map(b=>b.id));
-  S.blocks=S.blocks.filter(b=>!ids.has(b.id));
-  const dir=mine.find(b=>b.udir)||mine[0];
-  mergeAssignRects(uniqueAssignCells(cells)).forEach(box=>{
-    const links={};for(let c=box.c1;c<=box.c2;c++)links[c]=hid;
-    S.blocks.push({id:S.nextBid++,kind:"dt",r1:box.r1,c1:box.c1,r2:box.r2,c2:box.c2,rel:!!dir.rel||String(dir.udir||"").indexOf("down")>=0,unlim:true,udir:dir.udir||dirKey(assignDir(hid,{r:box.r2,c:box.c2})),links,manual:true});
-  });
+function blockStamp(){
+  const map=new Map();
+  for(const b of S.blocks){const q=eff(b);
+    for(let r=q.r1;r<=q.r2;r++)for(let c=q.c1;c<=q.c2;c++){
+      if(headerAt(r,c))continue;
+      map.set(K(r,c),{kind:b.kind,hid:b.kind==="dt"?(b.links[c]||0):0,rel:!!(b.rel&&!b.unlim),unlim:!!(b.unlim||b.rel),udir:b.udir||(b.rel?"down":""),manual:b.manual?1:0,action:b.action||""});
+    }
+  }
+  return map;
+}
+function blocksFromStamp(map){
+  const cols=new Map();
+  for(const [k,st] of map){
+    const r=Math.floor(k/1024),c=k%1024;
+    if(!cols.has(c))cols.set(c,[]);
+    cols.get(c).push({r,st});
+  }
+  const strips=[];
+  for(const [c,cells] of cols){
+    cells.sort((a,b)=>a.r-b.r);
+    let start=cells[0],prev=cells[0];
+    const flush=()=>strips.push({r1:start.r,r2:prev.r,c,st:start.st});
+    for(let i=1;i<cells.length;i++){
+      const cur=cells[i],same=cur.st.kind===prev.st.kind&&cur.st.hid===prev.st.hid&&cur.st.rel===prev.st.rel&&cur.st.unlim===prev.st.unlim&&cur.st.udir===prev.st.udir&&cur.st.manual===prev.st.manual&&cur.st.action===prev.st.action;
+      if(cur.r===prev.r+1&&same)prev=cur;
+      else{flush();start=prev=cur}
+    }
+    flush();
+  }
+  const base=st=>[st.kind,st.rel?1:0,st.unlim?1:0,st.udir,st.manual,st.action].join("|");
+  strips.sort((a,b)=>a.r1-b.r1||a.r2-b.r2||a.c-b.c);
+  const merged=[];
+  for(const s of strips){
+    const last=merged[merged.length-1];
+    if(last&&last.r1===s.r1&&last.r2===s.r2&&last.c2+1===s.c&&last.base===base(s.st)){last.c2=s.c;last.links[s.c]=s.st.hid}
+    else merged.push({r1:s.r1,r2:s.r2,c1:s.c,c2:s.c,base:base(s.st),st:s.st,links:{[s.c]:s.st.hid}});
+  }
+  return merged.map(m=>({
+    id:S.nextBid++,kind:m.st.kind,r1:m.r1,c1:m.c1,r2:m.r2,c2:m.c2,
+    rel:!!(m.st.rel||(m.st.unlim&&String(m.st.udir).indexOf("down")>=0)),
+    unlim:!!m.st.unlim,udir:m.st.udir||undefined,links:m.st.kind==="dt"?m.links:{},
+    manual:!!m.st.manual,action:m.st.action||undefined
+  }));
 }
 function assignHeaderData(hid,q,rel,target){
   const h=headerById(hid);if(!h||!q)return;
@@ -7312,14 +7339,10 @@ function assignHeaderData(hid,q,rel,target){
   const tip=target||{r:h.r,c:h.c};
   const dir=assignDir(hid,tip);
   if(rel)cells=uniqueAssignCells(cells.concat(unlimitedCells(q,hid,tip)));
-  mergeAssignRects(cells).forEach(box=>{
-    carve(box);
-    const links={};
-    for(let c=box.c1;c<=box.c2;c++)links[c]=hid;
-    if(rel)S.blocks.push({id:S.nextBid++,kind:"dt",r1:box.r1,c1:box.c1,r2:box.r2,c2:box.c2,rel:!!dir.down,unlim:true,udir:dirKey(dir),links,manual:true});
-    else S.blocks.push({id:S.nextBid++,kind:"dt",r1:box.r1,c1:box.c1,r2:box.r2,c2:box.c2,rel:false,links,manual:true});
-  });
-  if(rel)mergeHeaderUnlimited(hid);
+  const stamp=blockStamp();
+  const mode={kind:"dt",hid,rel:!!(rel&&dir.down),unlim:!!rel,udir:rel?dirKey(dir):"",manual:1,action:""};
+  for(const cell of cells)stamp.set(K(cell.r,cell.c),mode);
+  S.blocks=blocksFromStamp(stamp);
 }
 function extendAssignUnlimited(hid,q,target){
   assignHeaderData(hid,q,true,target);

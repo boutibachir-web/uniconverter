@@ -724,6 +724,32 @@ test('unlimited assign keeps one open range and no fixed leftover on that column
   assert.equal(neighborStops.length, 0);
 });
 
+test('assigning highlighted cells leaves every other column on its own header', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
+  const state = w.pfPaint.state();
+  const header = state.headers.find(h => h.label === 'Customs Code CH');
+  const left = state.headers.find(h => h.c === header.c - 1 && h.r === header.r);
+  const right = state.headers.find(h => h.c === header.c + 1 && h.r === header.r);
+  const ownerAt = (r, c) => {
+    for (const b of state.blocks) {
+      if (b.kind !== 'dt' || r < b.r1 || r > b.r2 || c < b.c1 || c > b.c2) continue;
+      if (b.links[c]) return b.links[c];
+    }
+    return null;
+  };
+  const sampleRow = header.r + 3;
+  const leftBefore = ownerAt(sampleRow, left.c);
+  const rightBefore = ownerAt(sampleRow, right.c);
+  const belowBefore = ownerAt(header.r + 20, header.c);
+  w.pfPaint.assignHeaderData(header.id, { r1: header.r + 1, r2: header.r + 6, c1: header.c, c2: header.c }, false, { r: header.r + 6, c: header.c });
+  assert.equal(ownerAt(sampleRow, header.c), header.id);
+  assert.equal(ownerAt(sampleRow, left.c), leftBefore);
+  assert.equal(ownerAt(sampleRow, right.c), rightBefore);
+  assert.equal(ownerAt(header.r + 20, header.c), belowBefore);
+  assert.equal(ownerAt(left.c === 0 ? sampleRow : sampleRow, left.c), left.id);
+});
+
 test('older profile files without the new settings still open and render', () => {
   const w = loadApp();
   w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');

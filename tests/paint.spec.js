@@ -947,6 +947,7 @@ test('unlimited badges stay clean, frozen arrow keeps the release direction, and
   expect(handleSize.background).toMatch(/rgba?\(255,\s*255,\s*255/);
 
   const headerBox = await headerB.evaluate(el => ({ r: +el.dataset.r, c: +el.dataset.c }));
+  const neighborBefore = await page.locator(`#pf-grid td[data-r="${headerBox.r + 3}"][data-c="${headerBox.c - 1}"] .bdg`).innerText();
   const downCell = page.locator(`#pf-grid td[data-r="${headerBox.r + 6}"][data-c="${headerBox.c}"]`);
   await stroke(page, mid(await box(handle)), mid(await box(downCell)));
   await expect(page.locator('#pf-assign-pop')).toBeVisible();
@@ -955,6 +956,7 @@ test('unlimited badges stay clean, frozen arrow keeps the release direction, and
   const downBadges = await badgesOnCells(page, downOwned);
   expect(downBadges.stops).toBe(0);
   expect(downBadges.pins).toHaveLength(1);
+  await expect(page.locator(`#pf-grid td[data-r="${headerBox.r + 3}"][data-c="${headerBox.c - 1}"] .bdg`)).toHaveText(neighborBefore);
   const relSize = await badgeMetrics(page, '#pf-pins .hdl.rel');
   expect(relSize.width).toBeLessThanOrEqual(18);
   expect(relSize.height).toBeLessThanOrEqual(18);
@@ -990,6 +992,7 @@ test('unlimited badges stay clean, frozen arrow keeps the release direction, and
   expect(stopSize.width).toBeLessThanOrEqual(18);
   expect(stopSize.height).toBeLessThanOrEqual(18);
   expect(stopSize.background).toMatch(/rgba?\(255,\s*255,\s*255/);
-  await expect(page.locator('#pf-grid .hdl.stop svg path')).toHaveCount(2);
+  await expect(page.locator('#pf-grid .hdl.stop').first().locator('svg path')).toHaveCount(3);
+  await page.screenshot({ path: path.join(shots, 'engine-stop-arrow-bar.png') });
   expect(errors, errors.join('\n')).toEqual([]);
 });
