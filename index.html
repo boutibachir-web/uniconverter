@@ -480,12 +480,18 @@ body.format-mode .hdr{display:none}
 #pf-profile-bar input[type=number]{width:64px;height:26px;border:1px solid #D1D1D6;border-radius:7px;padding:0 6px}
 #pf-csv-opts[hidden],#pf-cons-extra[hidden],#pf-max-wrap[hidden],#pf-cons-hint[hidden],#pf-cons-wait[hidden]{display:none !important}
 #pf-cons-hint,#pf-cons-wait{font-size:11px;color:#6E6E73;max-width:280px;line-height:1.3}
-#pf-cons-keys{display:flex;flex-wrap:wrap;gap:4px 8px;max-width:520px}
-#pf-cons-keys label{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}
-#pf-cons-keys .ord{min-width:14px;font-size:10px;font-weight:700;color:#0B3F85}
-#ph-format .hdl.assign{width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800;line-height:1;border-radius:4px;background:#0B3F85;cursor:crosshair}
-#ph-format .hdl.stop,#ph-format .hdl.rel{width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:800;line-height:1;border-radius:4px}
-#ph-format .hdl.stop svg,#ph-format .hdl.rel svg{display:block}
+#pf-cons-keys{display:flex;flex-direction:column;gap:6px;max-width:280px}
+#pf-cons-keys .pool{display:flex;flex-wrap:wrap;gap:4px}
+#pf-cons-keys .cascade{display:flex;flex-direction:column;gap:3px}
+#pf-cons-keys .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:grab;padding:3px 8px;border:1px solid var(--pf-line);border-radius:999px;background:#F7F7FA;user-select:none}
+#pf-cons-keys .chip.on{border-color:#B9D7FF;background:#F0F6FF}
+#pf-cons-keys .chip.drag{opacity:.55}
+#pf-cons-keys .ord{min-width:14px;font-size:11px;font-weight:700;color:#0B3F85}
+#ph-format .hdl.assign{width:18px;height:18px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800;line-height:1;border-radius:4px;background:#0B3F85;cursor:crosshair}
+#ph-format .hdl.stop,#ph-format .hdl.rel{width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:800;line-height:1;border-radius:5px}
+#ph-format .hdl.stop svg{display:block;width:16px;height:16px}
+#pf-assign-arrow{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:visible}
+#pf-assign-arrow[hidden]{display:none !important}
 #ph-format .grid td.pv-assign{box-shadow:inset 0 0 0 3px #0B3F85;background:#E7F1FC}
 #pf-assign-pop{position:fixed;z-index:70;background:#fff;border:1px solid #D1D1D6;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:8px;display:flex;flex-direction:column;gap:4px;min-width:220px}
 #pf-assign-pop[hidden]{display:none !important}
@@ -628,7 +634,7 @@ body.format-mode .hdr{display:none}
       </div></div>
       <div id="pf-work">
         <div id="pf-main">
-          <div class="sheet-wrap"><div id="pf-scroll"><table class="grid" id="pf-grid"></table></div><div id="pf-pins"></div></div>
+          <div class="sheet-wrap"><div id="pf-scroll"><table class="grid" id="pf-grid"></table></div><div id="pf-pins"></div><svg id="pf-assign-arrow" hidden></svg></div>
           <div id="pf-panel" hidden></div>
         </div>
         <div id="pf-status">
@@ -6796,55 +6802,36 @@ function visibleRows(un){
   return out;
 }
 
-// relative blocks: a small ↓ at the bottom-right of EACH column of the block, pinned to the bottom of the visible part
+// relative blocks: one ∞ on the last visible cell of the block
 function placeRelPins(){
   const layer=pf$("pf-pins");if(!layer)return;
   layer.innerHTML="";
   const gsR=gs.getBoundingClientRect();
   const viewBottom=gsR.top+gs.clientHeight, viewTop=gsR.top;
   const headH=(pf$("pf-grid").querySelector("thead")||{offsetHeight:0}).offsetHeight;
-  const groups=new Map(); // column -> {bid, top, bottom, kind}
   for(const b of S.blocks){if(!b.rel)continue;const q=eff(b);
-    for(let c=q.c1;c<=q.c2;c++){
-      const probe=document.querySelector(`#pf-grid td[data-c="${c}"]`);if(!probe)continue;
-      const px=probe.getBoundingClientRect();
-      const pinX=px.right-18;
-      if(pinX<gsR.left+40||pinX>gsR.left+gs.clientWidth-4)continue;
-      // vertical extent of the block in screen coords, from rendered rows
-      let top=null,bottom=null;
-      for(const td of pf$("pf-grid").querySelectorAll(`td[data-c="${c}"][data-r]`)){
-        const r=+td.dataset.r;if(r<q.r1||r>q.r2)continue;
-        const bb=td.getBoundingClientRect();
-        if(top===null||bb.top<top)top=bb.top;
-        if(bottom===null||bb.bottom>bottom)bottom=bb.bottom;
-      }
-      // folded bands that belong to the block
-      for(const g of pf$("pf-grid").querySelectorAll("tr.gap")){
-        const tds=[...pf$("pf-grid").querySelectorAll("tbody tr")];const i=tds.indexOf(g);
-        let prev=null;for(let k=i-1;k>=0;k--){const t=tds[k].querySelector("th[data-row]");if(t){prev=+t.dataset.row;break}}
-        if(prev!==null&&prev+1>=q.r1&&prev+1<=q.r2){const bb=g.getBoundingClientRect();if(bottom===null||bb.bottom>bottom)bottom=bb.bottom;if(top===null||bb.top<top)top=bb.top}
-      }
-      if(bottom===null)continue;
-      const key=c;
-      const prev=groups.get(key);
-      if(!prev||px.right>prev.right)groups.set(key,{bid:b.id,bottom,right:px.right,left:px.left,kind:b.kind});
-    }}
-  for(const [c,g] of groups){
-    const size=18;
-    let y=Math.min(g.bottom,viewBottom)-size-8;
+    let last=null;
+    for(const td of pf$("pf-grid").querySelectorAll("td[data-r]")){
+      const r=+td.dataset.r,c=+td.dataset.c;
+      if(r<q.r1||r>q.r2||c<q.c1||c>q.c2)continue;
+      const bb=td.getBoundingClientRect();
+      if(bb.bottom<viewTop+headH||bb.top>viewBottom)continue;
+      if(!last||r>last.r||(r===last.r&&c>last.c))last={r,c,bb};
+    }
+    if(!last)continue;
+    const size=22;
+    const x=last.bb.right-size+1, y=Math.min(last.bb.bottom,viewBottom)-size-4;
     if(y<viewTop+headH)continue;
-    const x=g.right-size+1;
-    if(x<gsR.left+40||x>gsR.left+gs.clientWidth-4)continue;
     const el=document.createElement("span");
-    el.className="hdl rel"+(g.kind==="ig"?" ig":"");
-    el.dataset.bid=g.bid;el.textContent="∞";
+    el.className="hdl rel"+(b.kind==="ig"?" ig":"");
+    el.dataset.bid=b.id;el.textContent="∞";
     el.title="Unlimited rows below";
     el.style.left=(x-gsR.left)+"px";el.style.top=(y-gsR.top)+"px";
     layer.appendChild(el);
   }
 }
 
-function stopIcon(){return `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.4v6.1" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M3.3 5.6 6 8.5 8.7 5.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.2 10.3h7.6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>`}
+function stopIcon(){return `<svg width="16" height="16" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.2v6.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M3.1 5.5 6 8.6 8.9 5.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 10.4h8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>`}
 function renderGrid(){
   const own=CUR.own,num=CUR.num,fresh=S.fresh;
   const rows=visibleRows(CUR.un);
@@ -7019,18 +7006,30 @@ function renderProfileBar(){
   pf$("pf-cons-wait").hidden=typed||mode==="off";
   const order=(S.consolidation.keys||[]).slice();
   pf$("pf-cons-keys").hidden=!typed;
-  pf$("pf-cons-keys").innerHTML=!typed?"":S.headers.filter(h=>h.type).slice().sort((a,b)=>a.r-b.r||a.c-b.c).map(h=>{
+  if(!typed){pf$("pf-cons-keys").innerHTML="";return}
+  const typedHeaders=S.headers.filter(h=>h.type).slice().sort((a,b)=>a.r-b.r||a.c-b.c);
+  const selected=[];
+  order.forEach(k=>{
+    const h=typedHeaders.find(x=>headerCellKey(x)===k||x.label===k||String(x.id)===k);
+    if(h&&!selected.includes(h))selected.push(h);
+  });
+  const pool=typedHeaders.filter(h=>!selected.includes(h)).map(h=>{
     const key=headerCellKey(h);
-    const at=order.findIndex(k=>k===key||k===h.label||k===String(h.id));
-    const on=at>=0;
-    return `<label><input type="checkbox" data-cons-key="${esc(key)}" ${on?"checked":""}> ${on?`<span class="ord">${at+1}</span>`:""}${esc(h.type)}</label>`;
-  }).join("")||"<span>No typed headers yet</span>";
+    return `<button type="button" class="chip" data-cons-key="${esc(key)}" data-cons-add="${esc(key)}">${esc(h.type)}</button>`;
+  }).join("");
+  const cascade=selected.map((h,i)=>{
+    const key=headerCellKey(h);
+    return `<button type="button" class="chip on" draggable="true" data-cons-key="${esc(key)}" data-cons-chip="${esc(key)}" style="margin-left:${i*14}px"><span class="ord">${i+1}</span>${esc(h.type)}</button>`;
+  }).join("");
+  pf$("pf-cons-keys").innerHTML=`<div class="pool">${pool||"<span>All typed fields are in the cascade</span>"}</div><div class="cascade">${cascade||"<span>Click a field to group by it</span>"}</div>`;
 }
 function renderAll(){
   CUR.zc={};CUR.own=owners();CUR.un=computeUnassigned(CUR.own);CUR.num=numberHeaders();
   computeFresh();
   renderPalette();renderGrid();renderPanel();renderProfileBar();renderStatus();applyCursor();
-  if(ASSIGN)paintAssignPreview(ASSIGN.q);
+  if(ASSIGN){paintAssignPreview(ASSIGN.q);drawAssignArrow(ASSIGN.hid,ASSIGN.q);}
+  else if(PICK)drawAssignArrow(PICK.hid,{r1:headerById(PICK.hid).r,r2:headerById(PICK.hid).r,c1:headerById(PICK.hid).c,c2:headerById(PICK.hid).c});
+  else if(!(stroke&&stroke.assignHid))hideAssignArrow();
 }
 
 /* ---------------- output ---------------- */
@@ -7171,12 +7170,31 @@ function paintAssignPreview(q){
     if(td)td.classList.add("pv-assign");
   }
 }
+function hideAssignArrow(){
+  const svg=pf$("pf-assign-arrow");if(svg){svg.setAttribute("hidden","");svg.innerHTML="";}
+}
+function drawAssignArrow(hid,q){
+  const svg=pf$("pf-assign-arrow");
+  const h=headerById(hid);if(!svg||!h){hideAssignArrow();return}
+  const box=assignRange(q);
+  const from=document.querySelector(`#pf-grid td[data-r="${h.r}"][data-c="${h.c}"]`);
+  const to=box?document.querySelector(`#pf-grid td[data-r="${box.r2}"][data-c="${box.c2}"]`):from;
+  if(!from||!to){hideAssignArrow();return}
+  const wrap=svg.parentElement.getBoundingClientRect();
+  const a=from.getBoundingClientRect(), b=to.getBoundingClientRect();
+  const x1=a.right-wrap.left-4, y1=a.top+a.height/2-wrap.top;
+  const x2=b.left+b.width/2-wrap.left, y2=b.top+b.height/2-wrap.top;
+  svg.removeAttribute("hidden");
+  svg.setAttribute("width",String(wrap.width));
+  svg.setAttribute("height",String(wrap.height));
+  svg.innerHTML=`<defs><marker id="pf-arrow-head" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#0B3F85"/></marker></defs><path d="M${x1} ${y1} L${x2} ${y2}" stroke="#0B3F85" stroke-width="2.4" fill="none" marker-end="url(#pf-arrow-head)"/>`;
+}
 function hideAssignPop(){
   const p=pf$("pf-assign-pop");if(p)p.hidden=true;
 }
 function cancelAssign(silent){
   if(!ASSIGN&&!PICK)return;
-  ASSIGN=null;PICK=null;hideAssignPop();
+  ASSIGN=null;PICK=null;hideAssignPop();hideAssignArrow();
   if(!silent)renderAll();
 }
 function showAssignPop(hid,q){
@@ -7186,6 +7204,7 @@ function showAssignPop(hid,q){
   PICK=null;
   renderAll();
   paintAssignPreview(box);
+  drawAssignArrow(hid,box);
   const p=pf$("pf-assign-pop");
   pf$("pf-assign-title").textContent="Assign to "+(h.label||"header");
   p.hidden=false;
@@ -7207,7 +7226,7 @@ function confirmAssign(rel){
 function liveStroke(){
   restore(stroke.pre);
   stroke.q=strokeRect(stroke);
-  if(stroke.assignHid){renderAll();paintAssignPreview(stroke.q);return}
+  if(stroke.assignHid){renderAll();paintAssignPreview(stroke.q);drawAssignArrow(stroke.assignHid,stroke.q);return}
   stroke.igId=applyRect(stroke.tool,stroke.q);
   renderAll();
 }
@@ -7226,7 +7245,7 @@ function finishStroke(){
   if(st.assignHid){
     const box=assignRange(st.q||{r1:st.a[0],r2:st.a[0],c1:st.a[1],c2:st.a[1]});
     if(st.moved&&box){showAssignPop(st.assignHid,box);return}
-    PICK={hid:st.assignHid};renderAll();return;
+    PICK={hid:st.assignHid};renderAll();drawAssignArrow(st.assignHid,{r1:st.a[0],r2:st.a[0],c1:st.a[1],c2:st.a[1]});return;
   }
   if(snap()!==st.pre)pushHist(st.pre);
   S.fresh=new Set();renderAll();
@@ -7348,17 +7367,40 @@ pf$("pf-profile-bar").addEventListener("change",e=>{
   if(e.target.name==="pf-sep"){pushHist();S.csvSeparator=e.target.value===","?",":";";renderAll();return}
   if(e.target.name==="pf-enc"){pushHist();S.encoding=e.target.value==="utf-8"?"utf-8":"windows-1252";renderAll();return}
   if(e.target.name==="pf-cons"){pushHist();if(!S.consolidation)S.consolidation={mode:"off",maxChars:256,keys:[]};S.consolidation.mode=e.target.value;renderAll();return}
-  if(e.target.dataset.consKey){
-    pushHist();
-    if(!S.consolidation)S.consolidation={mode:"off",maxChars:256,keys:[]};
-    const key=e.target.dataset.consKey;
-    const keys=new Set(S.consolidation.keys||[]);
-    const list=(S.consolidation.keys||[]).filter(k=>k!==key);
-    if(e.target.checked)list.push(key);
-    S.consolidation.keys=list;
-    renderAll();
-  }
 });
+pf$("pf-cons-keys").addEventListener("click",e=>{
+  const add=e.target.closest("[data-cons-add]");
+  const chip=e.target.closest("[data-cons-chip]");
+  if(!S||(!add&&!chip))return;
+  pushHist();
+  if(!S.consolidation)S.consolidation={mode:"off",maxChars:256,keys:[]};
+  if(add){
+    const key=add.dataset.consAdd;
+    if(!(S.consolidation.keys||[]).includes(key))S.consolidation.keys=(S.consolidation.keys||[]).concat([key]);
+  }else if(chip){
+    S.consolidation.keys=(S.consolidation.keys||[]).filter(k=>k!==chip.dataset.consChip);
+  }
+  renderAll();
+});
+let consDrag=null;
+pf$("pf-cons-keys").addEventListener("dragstart",e=>{
+  const chip=e.target.closest("[data-cons-chip]");if(!chip)return;
+  consDrag=chip.dataset.consChip;chip.classList.add("drag");
+  e.dataTransfer.setData("text/plain",consDrag);
+});
+pf$("pf-cons-keys").addEventListener("dragover",e=>{if(consDrag)e.preventDefault()});
+pf$("pf-cons-keys").addEventListener("drop",e=>{
+  const chip=e.target.closest("[data-cons-chip]");
+  if(!S||!consDrag||!chip||chip.dataset.consChip===consDrag)return;
+  e.preventDefault();
+  pushHist();
+  const keys=(S.consolidation.keys||[]).slice();
+  const from=keys.indexOf(consDrag), to=keys.indexOf(chip.dataset.consChip);
+  if(from<0||to<0)return;
+  keys.splice(from,1);keys.splice(to,0,consDrag);
+  S.consolidation.keys=keys;consDrag=null;renderAll();
+});
+pf$("pf-cons-keys").addEventListener("dragend",()=>{consDrag=null});
 pf$("pf-profile-bar").addEventListener("input",e=>{
   if(!S||e.target.id!=="pf-maxchars")return;
   const n=Math.round(Number(e.target.value));

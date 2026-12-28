@@ -339,7 +339,7 @@ test('feedback fixes: mixed dates, arrows, mapping, empty cells, loaded profile'
 
   const headers = page.locator('#pf-grid td.hd');
   await expect(headers).toHaveCount(6);
-  await expect(page.locator('#pf-pins .hdl.rel')).toHaveCount(6);
+  await expect(page.locator('#pf-pins .hdl.rel')).toHaveCount(1);
   await page.screenshot({ path: path.join(shots, 'feedback-arrows.png') });
 
   await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
@@ -603,23 +603,26 @@ test('profile format, consolidation, and a side-by-side cell survive save and op
   await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(dataCell)));
   await expect(dataCell).toHaveClass(/pv-assign/);
   await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await expect(page.locator('#pf-assign-arrow')).toBeVisible();
   await expect(page.locator('#pf-assign-title')).toHaveText('Assign to Kundenreferenz:');
   await page.screenshot({ path: path.join(shots, 'engine-assign-preview.png') });
   await page.locator('#pf-assign-pop button[data-assign="cancel"]').click();
   await expect(page.locator('#pf-assign-pop')).toBeHidden();
+  await expect(page.locator('#pf-assign-arrow')).toBeHidden();
   await expect(dataCell).not.toHaveClass(/dt/);
   await headerCell.click();
   await page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign').click();
   await dataCell.click();
   await expect(page.locator('#pf-assign-pop')).toBeVisible();
   await page.locator('#pf-assign-pop button[data-assign="stop"]').click();
+  await expect(page.locator('#pf-assign-arrow')).toBeHidden();
   await expect(dataCell).toHaveClass(/dt/);
   await expect(page.locator('#pf-grid .hdl.stop').first()).toBeVisible();
   await expect(page.locator('#pf-grid .hdl.stop').first()).toHaveAttribute('title', 'Data must stop here');
 
   await page.locator('#pf-cons-light').check();
   await expect(page.locator('#pf-cons-wait')).toHaveText('Set a type on every header first.');
-  await expect(page.locator('#pf-cons-keys input[data-cons-key="A5"]')).toHaveCount(0);
+  await expect(page.locator('#pf-cons-keys [data-cons-key="A5"]')).toHaveCount(0);
   await page.locator('#pf-cons-off').check();
 
   await page.locator('#pf-palette [data-tool="ptr"]').click();
@@ -653,10 +656,11 @@ test('profile format, consolidation, and a side-by-side cell survive save and op
   await expect(page.locator('#pf-maxchars')).toBeVisible();
   await page.locator('#pf-maxchars').fill('40');
   await page.locator('#pf-maxchars').press('Tab');
-  const tariffKey = page.locator('#pf-cons-keys input[data-cons-key="A5"]');
-  const originKey = page.locator('#pf-cons-keys input[data-cons-key="B5"]');
-  if (!(await tariffKey.isChecked())) await tariffKey.check();
-  if (!(await originKey.isChecked())) await originKey.check();
+  const tariffKey = page.locator('#pf-cons-keys [data-cons-add="A5"]');
+  const originKey = page.locator('#pf-cons-keys [data-cons-add="B5"]');
+  if (await tariffKey.count()) await tariffKey.click();
+  if (await originKey.count()) await originKey.click();
+  await expect(page.locator('#pf-cons-keys .cascade .chip')).toHaveCount(2);
   await page.locator('#pf-cons-full').check();
   await expect(page.locator('#pf-cons-hint')).toHaveText('Less positions, description joined in one cell.');
   await expect(page.locator('#pf-max-wrap')).toBeHidden();
@@ -704,8 +708,8 @@ test('profile format, consolidation, and a side-by-side cell survive save and op
   await expect(page.locator('#pf-enc-1252')).toBeChecked();
   await expect(page.locator('#pf-cons-light')).toBeChecked();
   await expect(page.locator('#pf-maxchars')).toHaveValue('40');
-  await expect(page.locator('#pf-cons-keys input[data-cons-key="A5"]')).toBeChecked();
-  await expect(page.locator('#pf-cons-keys input[data-cons-key="B5"]')).toBeChecked();
+  await expect(page.locator('#pf-cons-keys .cascade [data-cons-key="A5"]')).toBeVisible();
+  await expect(page.locator('#pf-cons-keys .cascade [data-cons-key="B5"]')).toBeVisible();
   await expect(page.locator('#pf-cons-hint')).toHaveText('More positions, full description.');
   await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"]')).toHaveClass(/hd/);
   await expect(page.locator('#pf-grid td[data-r="2"][data-c="2"]')).toHaveClass(/dt/);
