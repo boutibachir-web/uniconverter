@@ -86,7 +86,7 @@ async function paintFile(page, file, shot, tariffLabel) {
 
   const pin = page.locator('#pf-pins .hdl').first();
   await pin.dblclick();
-  const handle = page.locator('#pf-grid .hdl').first();
+  const handle = page.locator('#pf-grid .hdl.stop').first();
   await handle.scrollIntoViewIfNeeded();
   await expect(handle).toBeVisible();
   await handle.dblclick();
@@ -595,8 +595,27 @@ test('profile format, consolidation, and a side-by-side cell survive save and op
   await page.locator('input[name="src"][value="ask"]').check();
   await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign')).toBeVisible();
   const dataCell = page.locator('#pf-grid td[data-r="2"][data-c="2"]');
+  await page.locator('#pf-grid td[data-r="0"][data-c="0"]').click();
+  await expect(page.locator('#pf-panel')).toBeHidden();
+  await expect(dataCell).not.toHaveClass(/dt/);
+  await headerCell.click();
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign')).toBeVisible();
   await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(dataCell)));
+  await expect(dataCell).toHaveClass(/pv-assign/);
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await expect(page.locator('#pf-assign-title')).toHaveText('Assign to Kundenreferenz:');
+  await page.screenshot({ path: path.join(shots, 'engine-assign-preview.png') });
+  await page.locator('#pf-assign-pop button[data-assign="cancel"]').click();
+  await expect(page.locator('#pf-assign-pop')).toBeHidden();
+  await expect(dataCell).not.toHaveClass(/dt/);
+  await headerCell.click();
+  await page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign').click();
+  await dataCell.click();
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await page.locator('#pf-assign-pop button[data-assign="stop"]').click();
   await expect(dataCell).toHaveClass(/dt/);
+  await expect(page.locator('#pf-grid .hdl.stop').first()).toBeVisible();
+  await expect(page.locator('#pf-grid .hdl.stop').first()).toHaveAttribute('title', 'Data must stop here');
 
   await page.locator('#pf-cons-light').check();
   await expect(page.locator('#pf-cons-wait')).toHaveText('Set a type on every header first.');
@@ -690,6 +709,8 @@ test('profile format, consolidation, and a side-by-side cell survive save and op
   await expect(page.locator('#pf-cons-hint')).toHaveText('More positions, full description.');
   await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"]')).toHaveClass(/hd/);
   await expect(page.locator('#pf-grid td[data-r="2"][data-c="2"]')).toHaveClass(/dt/);
+  await expect(page.locator('#pf-grid .hdl.stop').first()).toHaveAttribute('title', 'Data must stop here');
+  await expect(page.locator('#pf-pins .hdl.rel').first()).toHaveAttribute('title', 'Unlimited rows below');
   await page.locator('#pf-grid td[data-r="2"][data-c="1"]').click();
   await expect(page.locator('#pType')).toHaveValue('Internal reference');
   await expect(page.locator('input[name="src"][value="ask"]')).toBeChecked();

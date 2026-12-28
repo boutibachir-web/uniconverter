@@ -484,6 +484,15 @@ body.format-mode .hdr{display:none}
 #pf-cons-keys label{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}
 #pf-cons-keys .ord{min-width:14px;font-size:10px;font-weight:700;color:#0B3F85}
 #ph-format .hdl.assign{width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800;line-height:1;border-radius:4px;background:#0B3F85;cursor:crosshair}
+#ph-format .hdl.stop,#ph-format .hdl.rel{width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:800;line-height:1;border-radius:4px}
+#ph-format .hdl.stop svg,#ph-format .hdl.rel svg{display:block}
+#ph-format .grid td.pv-assign{box-shadow:inset 0 0 0 3px #0B3F85;background:#E7F1FC}
+#pf-assign-pop{position:fixed;z-index:70;background:#fff;border:1px solid #D1D1D6;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:8px;display:flex;flex-direction:column;gap:4px;min-width:220px}
+#pf-assign-pop[hidden]{display:none !important}
+#pf-assign-pop .ah{font-size:12px;font-weight:650;padding:4px 28px 4px 8px}
+#pf-assign-pop button{border:1px solid transparent;background:#fff;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500}
+#pf-assign-pop button:hover{background:#F2F2F7}
+#pf-assign-pop .x{position:absolute;top:6px;right:6px;width:24px;height:24px;padding:0;text-align:center;color:#6E6E73}
 #pf-status{flex:0 0 52px;display:flex;align-items:center;gap:10px;padding:0 4px;font-size:12.5px}
 #pf-status .pill{padding:6px 12px;border-radius:8px}
 #pf-status.blocked .pill{background:#FFF3F0;color:#9B1D15;border:1px solid #FFD8D3}
@@ -572,8 +581,8 @@ body.format-mode .hdr{display:none}
       <div id="pf-profile-title">New profile</div>
       <div class="file-pill"><span class="file-ext" id="pf-fext">XLSX</span><span id="pf-fname"></span></div>
       <div class="grow"></div>
-      <button class="iconbtn" id="pf-undo" type="button" data-tip="Undo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3A3A3C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 L4 12 L9 17"/><path d="M4 12 H15 A5 5 0 0 1 15 22 H11" transform="translate(0,-5)"/></svg></button>
-      <button class="iconbtn" id="pf-redo" type="button" data-tip="Redo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3A3A3C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7 L20 12 L15 17"/><path d="M20 12 H9 A5 5 0 0 0 9 22 H13" transform="translate(0,-5)"/></svg></button>
+      <button class="iconbtn" id="pf-undo" type="button" data-tip="Undo" aria-label="Undo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7 3.5 11.5 8 16"/><path d="M4 11.5h10.2a5.3 5.3 0 1 1 0 10.6H12"/></svg></button>
+      <button class="iconbtn" id="pf-redo" type="button" data-tip="Redo" aria-label="Redo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7 20.5 11.5 16 16"/><path d="M20 11.5H9.8a5.3 5.3 0 1 0 0 10.6H12"/></svg></button>
       <button class="btn" id="pf-back" type="button">Back</button>
       <button class="btn" id="pf-other" type="button">Open another file</button>
     </div>
@@ -632,6 +641,12 @@ body.format-mode .hdr{display:none}
     </div>
   </div>
   <div id="pf-pop" hidden></div>
+  <div id="pf-assign-pop" hidden>
+    <button class="x" type="button" data-assign="cancel" title="Cancel">✕</button>
+    <div class="ah" id="pf-assign-title"></div>
+    <button type="button" data-assign="stop">⤓ Data must stop here</button>
+    <button type="button" data-assign="rel">∞ Unlimited rows below</button>
+  </div>
   <div id="pf-cursor" hidden></div>
   <dialog id="pf-dlg">
     <div class="dh">Save profile</div>
@@ -6014,7 +6029,7 @@ function groupPaintedRecords(columns, records, consolidation) {
         const a = Number(String(acc[c.id] ?? '').replace(',', '.')) || 0;
         const b = Number(String(rec[c.id] ?? '').replace(',', '.')) || 0;
         acc[c.id] = (a + b).toFixed(d);
-      } else if (role === 'join') {
+      } else if (role === 'join' || c.type === 'metier-goods') {
         const part = String(rec[c.id] ?? '');
         const cur = String(acc[c.id] ?? '');
         if (part && cur.split(' / ').indexOf(part) < 0) acc[c.id] = cur ? cur + ' / ' + part : part;
@@ -6027,7 +6042,7 @@ function groupPaintedRecords(columns, records, consolidation) {
   grouped.forEach((acc, gi) => {
     const joinCols = columns.filter(c => {
       const role = c.options && c.options.paint ? (c.options.paint.group || 'first') : 'first';
-      return role === 'join';
+      return role === 'join' || c.type === 'metier-goods';
     });
     const packed = {};
     let splits = 1;
@@ -6152,6 +6167,15 @@ function renderOutputGrid(profile, clientRows, bindings, answers) {
         if (grid[at]) grid[at][item.col] = rec[item.block.id] == null ? '' : rec[item.block.id];
       });
     });
+    if (p.consolidation && p.consolidation.mode !== 'off' && grouped.length < count) {
+      let keep = p.fixedRows.length;
+      placed.forEach(item => {
+        if (ofIsRow(item.header.row)) keep = Math.max(keep, item.header.row);
+        if (item.single && ofIsRow(item.span.start)) keep = Math.max(keep, item.span.start);
+        else if (!item.single && ofIsRow(item.span.start)) keep = Math.max(keep, item.span.start + grouped.length - 1);
+      });
+      if (keep > 0 && keep < grid.length) grid.length = keep;
+    }
   }
   return {
     ok: errors.length === 0 && cellErrors.length === 0,
@@ -6451,6 +6475,7 @@ function paintDefaults(type){
   if(type==="Value"||type==="Gross weight"||type==="Net weight")return Object.assign(base,{outFormat:"number",decimals:2,group:"sum"});
   if(type==="Quantity"||type==="Number of packages")return Object.assign(base,{outFormat:"number",decimals:0,group:"sum"});
   if(type==="Invoice date")return Object.assign(base,{outFormat:"date"});
+  if(type==="Goods description")return Object.assign(base,{group:"join"});
   return base;
 }
 function applyPaintDefaults(h){
@@ -6706,6 +6731,8 @@ function applyFlow(){
 
 /* ---------------- ignore choice (tiny popover) ---------------- */
 let PEND=null; // {bid, pre, q}
+let ASSIGN=null; // {hid, q, pre}
+let PICK=null; // {hid}
 function showIgnorePopover(q){
   const p=pf$("pf-pop");
   p.innerHTML=`<button data-action="remove"><i class="pvs hatch"></i>Remove from output</button><button data-action="keep"><i class="pvs plain"></i>Keep as is</button>`;
@@ -6725,6 +6752,15 @@ function cancelPending(silent){
   if(!PEND)return;const p=PEND;PEND=null;pf$("pf-pop").hidden=true;
   restore(p.pre);if(!silent)renderAll();
 }
+pf$("pf-assign-pop").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-assign]");if(!b)return;
+  if(b.dataset.assign==="cancel"){cancelAssign();return}
+  confirmAssign(b.dataset.assign==="rel");
+});
+window.addEventListener("mousedown",e=>{
+  if(ASSIGN&&!e.target.closest("#pf-assign-pop"))cancelAssign();
+  else if(PICK&&!e.target.closest("#pf-grid")&&!e.target.closest(".hdl.assign"))cancelAssign();
+},true);
 pf$("pf-pop").addEventListener("click",e=>{
   const b=e.target.closest("button[data-action]");if(!b||!PEND)return;
   const p=PEND;PEND=null;pf$("pf-pop").hidden=true;
@@ -6801,13 +6837,14 @@ function placeRelPins(){
     if(x<gsR.left+40||x>gsR.left+gs.clientWidth-4)continue;
     const el=document.createElement("span");
     el.className="hdl rel"+(g.kind==="ig"?" ig":"");
-    el.dataset.bid=g.bid;el.textContent="↓";
-    el.title="Follows the length of the table — double-click to fix the range";
+    el.dataset.bid=g.bid;el.textContent="∞";
+    el.title="Unlimited rows below";
     el.style.left=(x-gsR.left)+"px";el.style.top=(y-gsR.top)+"px";
     layer.appendChild(el);
   }
 }
 
+function stopIcon(){return `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.4v6.1" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M3.3 5.6 6 8.5 8.7 5.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.2 10.3h7.6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>`}
 function renderGrid(){
   const own=CUR.own,num=CUR.num,fresh=S.fresh;
   const rows=visibleRows(CUR.un);
@@ -6816,7 +6853,7 @@ function renderGrid(){
   for(const b of S.blocks){const q=eff(b);
     if(b.rel)continue; // relative blocks: pinned arrow drawn by placeRelPins()
     if(q.r2>=S.R-1)continue;
-    const html=`<span class="hdl ${b.kind==="ig"?"ig":""} ${b.rel?"rel":""}" data-bid="${b.id}" title="${b.rel?"Follows the length of the table — double-click to fix the range":"Double-click to extend to the last row of the table"}">${b.rel?"↓":""}</span>`;
+    const html=`<span class="hdl stop ${b.kind==="ig"?"ig":""}" data-bid="${b.id}" title="Data must stop here">${stopIcon()}</span>`;
     handles.set(K(q.r2,q.c2),(handles.get(K(q.r2,q.c2))||"")+html);
     if(q.c1===0&&q.c2===S.C-1)rowHandles.set(q.r2,html);
   }
@@ -6993,6 +7030,7 @@ function renderAll(){
   CUR.zc={};CUR.own=owners();CUR.un=computeUnassigned(CUR.own);CUR.num=numberHeaders();
   computeFresh();
   renderPalette();renderGrid();renderPanel();renderProfileBar();renderStatus();applyCursor();
+  if(ASSIGN)paintAssignPreview(ASSIGN.q);
 }
 
 /* ---------------- output ---------------- */
@@ -7107,27 +7145,70 @@ function strokeRect(st){
   if(st.mode==="cols"){r1=0;r2=S.R-1}
   return{r1:Math.min(r1,r2),r2:Math.max(r1,r2),c1:Math.min(c1,c2),c2:Math.max(c1,c2)};
 }
-function assignHeaderData(hid,q){
-  const h=headerById(hid);if(!h)return;
+function assignRange(q){
   let r1=Infinity,r2=-1,c1=Infinity,c2=-1;
   for(let r=q.r1;r<=q.r2;r++)for(let c=q.c1;c<=q.c2;c++){
     if(headerAt(r,c))continue;
     if(r<r1)r1=r;if(r>r2)r2=r;if(c<c1)c1=c;if(c>c2)c2=c;
   }
-  if(r2<0)return;
+  return r2<0?null:{r1,r2,c1,c2};
+}
+function assignHeaderData(hid,q,rel){
+  const h=headerById(hid);if(!h)return;
+  const box=assignRange(q);if(!box)return;
   const links={};
-  for(let c=c1;c<=c2;c++)links[c]=hid;
-  for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){
+  for(let c=box.c1;c<=box.c2;c++)links[c]=hid;
+  for(let r=box.r1;r<=box.r2;r++)for(let c=box.c1;c<=box.c2;c++){
     if(headerAt(r,c))continue;
     carve({r1:r,r2:r,c1:c,c2:c});
   }
-  S.blocks.push({id:S.nextBid++,kind:"dt",r1,c1,r2,c2,rel:false,links,manual:true});
+  S.blocks.push({id:S.nextBid++,kind:"dt",r1:box.r1,c1:box.c1,r2:box.r2,c2:box.c2,rel:!!rel,links,manual:true});
+}
+function paintAssignPreview(q){
+  const box=assignRange(q);if(!box)return;
+  for(let r=box.r1;r<=box.r2;r++)for(let c=box.c1;c<=box.c2;c++){
+    const td=document.querySelector(`#pf-grid td[data-r="${r}"][data-c="${c}"]`);
+    if(td)td.classList.add("pv-assign");
+  }
+}
+function hideAssignPop(){
+  const p=pf$("pf-assign-pop");if(p)p.hidden=true;
+}
+function cancelAssign(silent){
+  if(!ASSIGN&&!PICK)return;
+  ASSIGN=null;PICK=null;hideAssignPop();
+  if(!silent)renderAll();
+}
+function showAssignPop(hid,q){
+  const h=headerById(hid);if(!h)return;
+  const box=assignRange(q);if(!box)return;
+  ASSIGN={hid,q:box,pre:snap()};
+  PICK=null;
+  renderAll();
+  paintAssignPreview(box);
+  const p=pf$("pf-assign-pop");
+  pf$("pf-assign-title").textContent="Assign to "+(h.label||"header");
+  p.hidden=false;
+  const td=document.querySelector(`#pf-grid td[data-r="${box.r2}"][data-c="${box.c2}"]`);
+  const bb=td?td.getBoundingClientRect():gs.getBoundingClientRect();
+  let left=bb.right+8, top=bb.top;
+  if(left+p.offsetWidth>innerWidth-8)left=Math.max(8,bb.left-p.offsetWidth-8);
+  if(top+p.offsetHeight>innerHeight-8)top=Math.max(8,innerHeight-p.offsetHeight-8);
+  p.style.left=left+"px";p.style.top=top+"px";
+}
+function confirmAssign(rel){
+  if(!ASSIGN)return;
+  const pending=ASSIGN;ASSIGN=null;hideAssignPop();
+  restore(pending.pre);
+  assignHeaderData(pending.hid,pending.q,rel);
+  pushHist(pending.pre);
+  renderAll();
 }
 function liveStroke(){
   restore(stroke.pre);
   stroke.q=strokeRect(stroke);
-  if(stroke.assignHid)assignHeaderData(stroke.assignHid,stroke.q);
-  else stroke.igId=applyRect(stroke.tool,stroke.q);
+  if(stroke.assignHid){renderAll();paintAssignPreview(stroke.q);return}
+  stroke.igId=applyRect(stroke.tool,stroke.q);
   renderAll();
 }
 function beginStroke(tool,mode,r,c){
@@ -7142,6 +7223,11 @@ function finishStroke(){
     renderAll();showIgnorePopover(st.q);return;
   }
   if(st.tool==="hd"){S.tool="ptr";}
+  if(st.assignHid){
+    const box=assignRange(st.q||{r1:st.a[0],r2:st.a[0],c1:st.a[1],c2:st.a[1]});
+    if(st.moved&&box){showAssignPop(st.assignHid,box);return}
+    PICK={hid:st.assignHid};renderAll();return;
+  }
   if(snap()!==st.pre)pushHist(st.pre);
   S.fresh=new Set();renderAll();
 }
@@ -7185,14 +7271,10 @@ gs.addEventListener("mousedown",e=>{
   e.preventDefault();
   if(tool==="ptr"){
     const h=headerAt(r,c);
-    if(h){S.openHid=h.id;S.selHid=h.id;renderAll();return}
-    if(S.selHid&&headerById(S.selHid)){
-      const pre=snap();
-      assignHeaderData(S.selHid,{r1:r,r2:r,c1:c,c2:c});
-      if(snap()!==pre)pushHist(pre);
-      renderAll();return;
-    }
-    S.openHid=null;renderAll();return;
+    if(h){cancelAssign(true);S.openHid=h.id;S.selHid=h.id;renderAll();return}
+    if(PICK&&headerById(PICK.hid)){showAssignPop(PICK.hid,{r1:r,r2:r,c1:c,c2:c});return}
+    cancelAssign(true);
+    S.openHid=null;S.selHid=null;renderAll();return;
   }
   if(erase){const bc=pf$("pf-cursor");bc.innerHTML=toolSVG("er",32);bc.dataset.tool="er"}
   if(e.shiftKey&&anchor&&!erase){
@@ -7253,7 +7335,7 @@ pf$("pf-close").onclick=()=>{cancelPending();S.tool="ptr";renderAll()};
 document.addEventListener("keydown",e=>{
   if(!S||pf$("pf-editor").hidden)return;
   const typing=document.activeElement&&document.activeElement.tagName==="INPUT";
-  if(e.key==="Escape"){if(PEND){cancelPending();return}S.tool="ptr";S.openHid=null;renderAll()}
+  if(e.key==="Escape"){if(PEND){cancelPending();return}if(ASSIGN||PICK){cancelAssign();return}S.tool="ptr";S.openHid=null;S.selHid=null;renderAll()}
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key==="z"&&!typing){e.preventDefault();undo()}
   if((e.ctrlKey||e.metaKey)&&(e.key==="y"||(e.shiftKey&&e.key.toLowerCase()==="z"))&&!typing){e.preventDefault();redo()}
 });

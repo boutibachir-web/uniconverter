@@ -513,6 +513,21 @@ test('profile consolidation honours off, light, full, and criteria fields', () =
   assert.equal(lightSplit[0].v, '3.75');
   assert.equal(lightSplit[1].t, '11111111');
 
+  const defaultGoods = [
+    { id: 't', header: 'Tariff', headerRow: 1, headerCol: 'A', type: 'metier-tarifnr', options: { paint: { group: 'group', digits: 8 } } },
+    { id: 'g', header: 'Goods', headerRow: 1, headerCol: 'B', type: 'metier-goods', options: { paint: { group: 'first' } } },
+  ];
+  const goodsSplit = w.consolidateOutputRows({
+    name: 'GoodsLight', format: 'xlsx', repeatTypes: true, columns: defaultGoods,
+    consolidation: { mode: 'light', maxChars: 10, keys: ['A1'] },
+  }, [
+    { t: '11111111', g: 'AAAA' },
+    { t: '11111111', g: 'BBBB' },
+  ]).rows;
+  assert.equal(goodsSplit.length, 2);
+  assert.equal(goodsSplit[0].g, 'AAAA');
+  assert.equal(goodsSplit[1].g, 'BBBB');
+
   const badMode = w.validateOutputProfile({
     name: 'Bad', format: 'xlsx', repeatTypes: true,
     columns: [{ col: 'A', startRow: 1, header: 'HS', type: 'metier-tarifnr' }],
@@ -563,6 +578,33 @@ test('a header in B3 can own a single cell in C3 without a row overflow', () => 
   assert.equal(repeating.rows[0][0], 'HS Code');
   assert.equal(repeating.rows[1][0], '00001234');
   assert.equal(repeating.rows[2][0], '8471300000');
+
+  const many = Array.from({ length: 50 }, (_, i) => [i < 6 ? '1111' : '2222', i < 6 ? 'FR' : 'DE']);
+  const consolidated = w.renderOutputGrid({
+    name: 'Trim', format: 'csv', csvSeparator: ';', repeatTypes: true,
+    consolidation: { mode: 'full', maxChars: 256, keys: ['A1', 'B1'] },
+    columns: [
+      { id: 'hs', col: 'A', startRow: 1, headerRow: 1, headerCol: 'A', dataStartRow: 2, end: { mode: 'last' }, header: 'Tariff', type: 'metier-tarifnr', source: { kind: 'client' } },
+      { id: 'og', col: 'B', startRow: 1, headerRow: 1, headerCol: 'B', dataStartRow: 2, end: { mode: 'last' }, header: 'Origin', type: 'metier-origins', source: { kind: 'client' } },
+      { id: 'ref', col: 'E', startRow: 3, headerRow: 3, headerCol: 'D', dataStartRow: 3, dataEndRow: 3, end: { mode: 'fixed', row: 3 }, header: 'Kundenreferenz:', type: 'metier-internal-reference', source: { kind: 'ask' } },
+    ],
+  }, many, { hs: 0, og: 1 }, { ref: 'KEEP' });
+  assert.equal(consolidated.ok, true, consolidated.errors.join('; '));
+  assert.equal(consolidated.errors.some(e => /do not fit/.test(e)), false);
+  assert.equal(consolidated.rows.length, 3);
+  assert.equal(consolidated.rows[2][4], 'KEEP');
+  assert.equal(consolidated.rows[1][0], '00001111');
+  assert.equal(consolidated.rows[2][0], '00002222');
+  const csv = w.buildOutputTable({
+    name: 'Trim', format: 'csv', csvSeparator: ';', repeatTypes: true,
+    consolidation: { mode: 'full', maxChars: 256, keys: ['A1', 'B1'] },
+    columns: [
+      { id: 'hs', col: 'A', startRow: 1, headerRow: 1, headerCol: 'A', dataStartRow: 2, end: { mode: 'last' }, header: 'Tariff', type: 'metier-tarifnr', source: { kind: 'client' } },
+      { id: 'og', col: 'B', startRow: 1, headerRow: 1, headerCol: 'B', dataStartRow: 2, end: { mode: 'last' }, header: 'Origin', type: 'metier-origins', source: { kind: 'client' } },
+    ],
+  }, many, { hs: 0, og: 1 }, {});
+  assert.equal(csv.text.split('\r\n').filter(line => /^;*$/.test(line)).length, 0);
+  assert.equal(csv.text.split('\r\n').length, 3);
 });
 
 test('painted side-by-side cells save exact coordinates and reopen', () => {
