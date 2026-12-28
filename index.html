@@ -419,13 +419,6 @@ body.format-mode .hdr{display:none}
 #pf-drop h2{font-size:20px;font-weight:650;letter-spacing:-.02em}
 #pf-open-row{display:flex;gap:8px;align-items:center}
 #pf-open-err{color:#9B1D15;font-size:12px;min-height:16px;max-width:min(640px,92vw);text-align:center}
-#pf-saved{width:min(640px,92vw);background:#fff;border:1px solid var(--pf-line);border-radius:12px;padding:12px 14px}
-#pf-saved h3{margin:0 0 8px;font-size:13px;font-weight:650}
-#pf-saved .none{color:#6E6E73;font-size:12px}
-#pf-saved button{display:block;width:100%;text-align:left;border:1px solid var(--pf-line);border-radius:8px;background:#fff;padding:8px 10px;margin:0 0 6px;cursor:pointer;font-weight:500}
-#pf-saved button:hover{background:#F7F7FA}
-#pf-saved button:last-child{margin-bottom:0}
-#pf-saved .sub{display:block;color:#6E6E73;font-size:11px;font-weight:400;margin-top:2px}
 #pf-editor{height:100%;display:flex;flex-direction:column;min-width:1000px}
 #ph-format .topbar{flex:0 0 44px;display:flex;align-items:center;gap:14px;padding:0 16px;background:#fff;border-bottom:1px solid var(--pf-line)}
 #ph-format .sep{width:1px;height:16px;background:var(--pf-line)}
@@ -497,10 +490,10 @@ body.format-mode .hdr{display:none}
 #ph-format .pf-dlg-in{padding:14px 18px}
 #ph-format dialog .df{padding:12px 18px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--pf-line)}
 #pf-dlg-err{color:#9B1D15;margin-top:8px;font-size:12px;min-height:16px}
-#pf-dlg-saved,#pf-dlg-now{margin-top:12px;font-size:12px;color:#3A3A3C}
-#pf-dlg-saved .t,#pf-dlg-now .t{display:block;font-size:11px;font-weight:600;margin-bottom:5px}
-#pf-dlg-saved ul,#pf-dlg-now ul{margin:0;padding:0 0 0 16px;max-height:140px;overflow:auto}
-#pf-dlg-saved li,#pf-dlg-now li{margin:2px 0}
+#pf-dlg-now{margin-top:12px;font-size:12px;color:#3A3A3C}
+#pf-dlg-now .t{display:block;font-size:11px;font-weight:600;margin-bottom:5px}
+#pf-dlg-now ul{margin:0;padding:0 0 0 16px;max-height:140px;overflow:auto}
+#pf-dlg-now li{margin:2px 0}
 #pf-profile-title{font-weight:500}
 #ph-format .grid td.pv-hd,#ph-format .grid th.pv-hd{box-shadow:inset 0 0 0 3px #5B9BF0}
 #ph-format .grid td.pv-dt,#ph-format .grid th.pv-dt{box-shadow:inset 0 0 0 3px #7EB3F0}
@@ -560,7 +553,6 @@ body.format-mode .hdr{display:none}
       <input type="file" id="pf-profile-file" accept=".json,.ucprofile.json,application/json" hidden>
     </div>
     <div id="pf-open-err"></div>
-    <div id="pf-saved"></div>
   </div>
   <div id="pf-editor" hidden>
     <div class="topbar">
@@ -606,7 +598,6 @@ body.format-mode .hdr{display:none}
       <label class="t" for="pf-name">Profile name</label>
       <input id="pf-name" type="text" autocomplete="off">
       <div id="pf-dlg-now"></div>
-      <div id="pf-dlg-saved"></div>
       <div id="pf-dlg-err"></div>
     </div>
     <div class="df">
@@ -6149,10 +6140,7 @@ function loadWorkbook(wb,name){
      tableStart:-1,tableEnd:-1,headerRow:-1,lastContentRow:0,fresh:new Set(),profileName:""};
   S.cells.forEach((row,r)=>{if(row)S.lastContentRow=r});
   S.widths=computeWidths();
-  const saved=savedProfile(name);
-  const lay=saved&&saved.layout;
-  if(lay){applyLayout(lay);S.profileName=saved.name||""}
-  else detect();
+  detect();
   showEditor();
 }
 function applyLayout(lay){
@@ -7012,16 +7000,6 @@ function formatOpen(){const ph=document.getElementById("ph-format");return !!(ph
 ["dragenter","dragover"].forEach(ev=>window.addEventListener(ev,e=>{if(!formatOpen())return;e.preventDefault();if(!pf$("pf-landing").hidden)pf$("pf-drop").classList.add("over")}));
 ["dragleave","drop"].forEach(ev=>window.addEventListener(ev,e=>{if(!formatOpen())return;e.preventDefault();pf$("pf-drop").classList.remove("over")}));
 window.addEventListener("drop",e=>{if(!formatOpen())return;const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)loadFile(f)});
-function savedProfile(name){
-  try{
-    const list=loadOutputFormats();
-    return list.find(p=>p.layout&&p.layout.file===name)||null;
-  }catch(e){return null}
-}
-function savedLayout(name){
-  const hit=savedProfile(name);
-  return hit?hit.layout:null;
-}
 function showProfileTitle(){
   const el=pf$("pf-profile-title");
   if(!el)return;
@@ -7141,26 +7119,19 @@ function showLanding(){
   pf$("pf-editor").hidden=true;pf$("pf-landing").hidden=false;
   pf$("pf-file").value="";
   showOpenError("");
-  renderSavedProfiles();
-}
-function renderSavedProfiles(){
-  const box=pf$("pf-saved");if(!box)return;
-  const saved=loadOutputFormats();
-  if(!saved.length){box.innerHTML=`<h3>Saved in this browser</h3><div class="none">None yet</div>`;return}
-  box.innerHTML=`<h3>Saved in this browser</h3>`+saved.map(item=>{
-    const file=item.layout&&item.layout.file?item.layout.file:"";
-    return `<button type="button" data-open-id="${esc(item.id)}">${esc(item.name)}${file?`<span class="sub">${esc(file)}</span>`:""}</button>`;
-  }).join("");
 }
 function openStoredProfile(profile){
-  const lay=profile&&profile.layout;
+  if(!profile||!String(profile.name||"").trim()){
+    showOpenError("This profile file has no name.");
+    return false;
+  }
+  const lay=profile.layout;
   if(!lay||!Array.isArray(lay.headers)||!Array.isArray(lay.blocks)){
-    showOpenError("This profile file has no table. Drop the original sample file to open it.");
+    showOpenError("This profile file has no table.");
     return false;
   }
   if(!layoutHasCells(lay)){
-    const file=lay.file?(" named "+lay.file):"";
-    showOpenError("This profile was saved without the table. Drop the original file"+file+" to open it.");
+    showOpenError("This profile file has no table cells.");
     return false;
   }
   const cells=unpackCells(lay.cells);
@@ -7178,18 +7149,12 @@ function openStoredProfile(profile){
   return true;
 }
 function openProfileText(text){
-  const before=localStorage.getItem(OF_STORAGE_KEY);
   const imported=importOutputFormat(text);
   if(!imported.ok){
     showOpenError((imported.errors&&imported.errors[0])||"This file is not an output profile.");
     return false;
   }
-  const opened=openStoredProfile(imported.profile);
-  if(!opened && localStorage.getItem(OF_STORAGE_KEY)!==before){
-    if(before==null)localStorage.removeItem(OF_STORAGE_KEY);
-    else localStorage.setItem(OF_STORAGE_KEY,before);
-  }
-  return opened;
+  return openStoredProfile(imported.profile);
 }
 function readProfileFile(file){
   const rd=new FileReader();
@@ -7197,10 +7162,12 @@ function readProfileFile(file){
   rd.onerror=()=>showOpenError("This file could not be read.");
   rd.readAsText(file);
 }
-function openSavedById(id){
-  const hit=loadOutputFormats().find(item=>item.id===id);
-  if(!hit){showOpenError("This profile is no longer saved in this browser.");return}
-  openStoredProfile(hit);
+function profileForFile(name){
+  const clean=normalizeOutputProfile(pfToEngine(name));
+  if(!clean.id)clean.id=ofNewId("of");
+  clean.columns.forEach(col=>{if(!col.id)col.id=ofNewId("b")});
+  const checked=validateOutputProfile(clean);
+  return {ok:checked.ok,errors:checked.errors,profile:clean};
 }
 function openSave(){
   const err=pf$("pf-dlg-err");err.textContent="";
@@ -7208,17 +7175,13 @@ function openSave(){
   if(!input.value)input.value=S.profileName||String(S.name||"profile").replace(/\.[^.]+$/,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"").toUpperCase()||"PROFILE";
   const draft=pfToEngine(input.value||"PROFILE");
   pf$("pf-dlg-now").innerHTML=`<span class="t">This profile</span><ul>${profileSummaryLines(draft).map(line=>`<li>${esc(line)}</li>`).join("")}</ul>`;
-  const saved=loadOutputFormats();
-  pf$("pf-dlg-saved").innerHTML=saved.length
-    ?`<span class="t">Already saved</span><ul>${saved.map(item=>`<li>${esc(item.name)}${item.layout&&item.layout.file?" · "+esc(item.layout.file):""}</li>`).join("")}</ul>`
-    :`<span class="t">Already saved</span><div>None yet</div>`;
   pf$("pf-dlg").showModal();
 }
 function confirmSave(){
   const err=pf$("pf-dlg-err");
   const name=pf$("pf-name").value.trim();
   if(!name){err.textContent="A profile needs a name.";return}
-  const saved=saveOutputFormat(pfToEngine(name));
+  const saved=profileForFile(name);
   if(!saved.ok){err.textContent=saved.errors[0]||"This profile cannot be saved.";return}
   S.profileName=name;
   showProfileTitle();
@@ -7228,17 +7191,11 @@ function confirmSave(){
 function openFormatBuilder(){
   document.body.classList.add("format-mode");
   showPhase("format");
-  if(!pf$("pf-landing").hidden)renderSavedProfiles();
 }
 function closeFormatBuilder(){
   document.body.classList.remove("format-mode");
   showPhase("country");
 }
-pf$("pf-saved").addEventListener("click",e=>{
-  const btn=e.target.closest("button[data-open-id]");
-  if(btn)openSavedById(btn.dataset.openId);
-});
-renderSavedProfiles();
 window.pfPaint={
   guessType:guessType,
   loadWorkbook:loadWorkbook,
@@ -7248,6 +7205,7 @@ window.pfPaint={
   state:()=>S,
   openProfileText:openProfileText,
   openStoredProfile:openStoredProfile,
+  profileForFile:profileForFile,
   showLanding:showLanding
 };
 window.openFormatBuilder=openFormatBuilder;

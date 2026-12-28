@@ -146,13 +146,15 @@ async function paintFile(page, file, shot, tariffLabel) {
   const flat = grid.flat().map(String);
   expect(flat.includes('00017049041') || flat.includes('00007122000')).toBe(true);
 
+  const profileDownload = page.waitForEvent('download');
   await page.locator('#pf-save').click();
   await page.locator('#pf-name').fill(shot.toUpperCase());
   await page.locator('#pf-dlg-ok').click();
+  const profileFile = await profileDownload;
+  expect(profileFile.suggestedFilename()).toBe(shot.toUpperCase() + '.ucprofile.json');
   await expect(page.locator('#pf-dlg')).toBeHidden();
-  await page.reload();
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ld_output_formats_v1') || '[]'));
-  expect(stored.some(item => item.name === shot.toUpperCase() && item.columns.some(col => col.type === 'metier-tarifnr' && col.options.paint.digits === 11))).toBe(true);
+  const stored = await page.evaluate(() => localStorage.getItem('ld_output_formats_v1'));
+  expect(stored).toBe(null);
 }
 
 test('paint the real xlsx template with the mouse', async ({ page }) => {
@@ -203,26 +205,37 @@ test('two headers can share a type and the panel metadata reloads', async ({ pag
     await page.locator('#pf-pop button', { hasText: 'Remove from output' }).click();
   }
   await expect(page.locator('#pf-save')).toBeEnabled();
+  const downloadPromise = page.waitForEvent('download');
   await page.locator('#pf-save').click();
   await page.locator('#pf-name').fill('META');
   await page.locator('#pf-dlg-ok').click();
+  const download = await downloadPromise;
+  const savedFile = path.join(root, 'test-results', 'META.ucprofile.json');
+  await download.saveAs(savedFile);
+  expect(await page.evaluate(() => localStorage.getItem('ld_output_formats_v1'))).toBe(null);
   await page.reload();
   await page.locator('#create-output-profile').click();
   await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/post-livraison.xlsx'));
+  await expect(page.locator('#pf-profile-title')).toHaveText('New profile');
+  await page.locator('#pf-other').click();
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('#pf-open').click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles(savedFile);
   await page.locator('#pf-grid td.hd', { hasText: /Gross\s*Weight/ }).last().click();
   await expect(page.locator('#pType')).toHaveValue('Gross weight');
   await expect(page.locator('#pDec')).toHaveValue('3');
   await page.locator('#pf-more').locator('summary').click();
   await expect(page.locator('#pEmptyValue')).toHaveValue('0');
   await expect(page.locator('#pGroup')).toHaveValue('sum');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ld_output_formats_v1')));
-  const col = stored.find(item => item.name === 'META').columns.find(item => item.header === 'Gross Weight');
+  const packed = JSON.parse(fs.readFileSync(savedFile, 'utf8'));
+  const col = packed.columns.find(item => item.header === 'Gross Weight');
   expect(col.type).toBe('metier-gross-weight');
   expect(col.options.paint.decimals).toBe(3);
   expect(col.options.paint.emptyValue).toBe('0');
   expect(col.options.paint.group).toBe('sum');
   expect(col.options.paint.map[0].to).toBe('1');
-  expect(stored.find(item => item.name === 'META').columns.filter(item => item.type === 'metier-gross-weight').length).toBeGreaterThan(1);
+  expect(packed.columns.filter(item => item.type === 'metier-gross-weight').length).toBeGreaterThan(1);
 });
 
 test('paint the real csv template with the mouse', async ({ page }) => {
@@ -393,30 +406,39 @@ test('feedback fixes: mixed dates, arrows, mapping, empty cells, loaded profile'
   expect(String(grid[2][5])).toBe('none');
   await page.screenshot({ path: path.join(shots, 'feedback-empty.png') });
 
+  const downloadPromise = page.waitForEvent('download');
   await page.locator('#pf-save').click();
   await expect(page.locator('#pf-dlg-now')).toContainText('This profile');
   await expect(page.locator('#pf-dlg-now')).toContainText('Tariff');
-  await expect(page.locator('#pf-dlg-saved')).toContainText('None yet');
   await page.screenshot({ path: path.join(shots, 'feedback-save.png') });
   await page.locator('#pf-name').fill('FEEDBACK');
   await page.locator('#pf-dlg-ok').click();
+  const download = await downloadPromise;
+  const savedFile = path.join(root, 'test-results', 'FEEDBACK.ucprofile.json');
+  await download.saveAs(savedFile);
   await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: FEEDBACK');
+  expect(await page.evaluate(() => localStorage.getItem('ld_output_formats_v1'))).toBe(null);
 
   await page.reload();
   await page.locator('#create-output-profile').click();
   await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/paint-feedback.xlsx'));
+  await expect(page.locator('#pf-profile-title')).toHaveText('New profile');
+  await page.locator('#pf-other').click();
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('#pf-open').click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles(savedFile);
   await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: FEEDBACK');
   await page.screenshot({ path: path.join(shots, 'feedback-reload.png') });
   await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
   await expect(page.locator('#pType')).toHaveValue('Tariff number');
   await page.locator('#pf-save').click();
-  await expect(page.locator('#pf-dlg-saved')).toContainText('FEEDBACK');
   await expect(page.locator('#pf-dlg-now')).toContainText('Invoice date');
   await expect(page.locator('#pf-dlg-now')).toContainText('Tariff number');
   await page.screenshot({ path: path.join(shots, 'feedback-save-again.png') });
 });
 
-test('save a profile file, open it, open a browser profile, reject a broken file', async ({ page }) => {
+test('save a profile file, open it, save again, reject a broken file', async ({ page }) => {
   test.setTimeout(120000);
   fs.mkdirSync(shots, { recursive: true });
   await useLocalLibraries(page);
@@ -425,7 +447,8 @@ test('save a profile file, open it, open a browser profile, reject a broken file
   await page.reload();
   await page.locator('#create-output-profile').click();
   await expect(page.locator('#pf-open')).toBeVisible();
-  await expect(page.locator('#pf-saved')).toContainText('None yet');
+  await expect(page.locator('#pf-saved')).toHaveCount(0);
+  await expect(page.getByText('Saved in this browser')).toHaveCount(0);
   await page.screenshot({ path: path.join(shots, 'open-landing-before.png') });
 
   await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/paint-feedback.xlsx'));
@@ -462,13 +485,17 @@ test('save a profile file, open it, open a browser profile, reject a broken file
   const packed = JSON.parse(fs.readFileSync(savedFile, 'utf8'));
   expect(packed.name).toBe('OPENME');
   expect(packed.layout.cells.length).toBeGreaterThan(0);
+  expect(packed.layout.R).toBeGreaterThan(0);
+  expect(packed.layout.C).toBeGreaterThan(0);
+  expect(await page.evaluate(() => localStorage.getItem('ld_output_formats_v1'))).toBe(null);
   await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: OPENME');
   await page.screenshot({ path: path.join(shots, 'open-saved.png') });
 
   await page.reload();
   await page.locator('#create-output-profile').click();
-  await expect(page.locator('#pf-saved')).toContainText('OPENME');
-  await page.screenshot({ path: path.join(shots, 'open-landing-saved.png') });
+  await expect(page.locator('#pf-saved')).toHaveCount(0);
+  await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+  await page.screenshot({ path: path.join(shots, 'open-landing-after-reload.png') });
   const chooserPromise = page.waitForEvent('filechooser');
   await page.locator('#pf-open').click();
   const chooser = await chooserPromise;
@@ -492,13 +519,19 @@ test('save a profile file, open it, open a browser profile, reject a broken file
   const downloadAgain = page.waitForEvent('download');
   await page.locator('#pf-save').click();
   await page.locator('#pf-dlg-ok').click();
-  await downloadAgain;
+  const updated = await downloadAgain;
+  const updatedFile = path.join(root, 'test-results', 'OPENME-updated.ucprofile.json');
+  await updated.saveAs(updatedFile);
+  expect(await page.evaluate(() => localStorage.getItem('ld_output_formats_v1'))).toBe(null);
   await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: OPENME');
   await page.screenshot({ path: path.join(shots, 'open-saved-again.png') });
 
-  await page.locator('#pf-other').click();
-  await expect(page.locator('#pf-landing')).toBeVisible();
-  await page.locator('#pf-saved button', { hasText: 'OPENME' }).click();
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  const againPromise = page.waitForEvent('filechooser');
+  await page.locator('#pf-open').click();
+  const againChooser = await againPromise;
+  await againChooser.setFiles(updatedFile);
   await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: OPENME');
   await page.locator('#pf-grid td.hd', { hasText: 'Origin' }).click();
   await expect(page.locator('#pEmptyValue')).toHaveValue('XX');
@@ -506,7 +539,7 @@ test('save a profile file, open it, open a browser profile, reject a broken file
     await page.locator('#pf-more').locator('summary').click();
   }
   await expect(page.locator('[data-map="to"]').first()).toHaveValue('France');
-  await page.screenshot({ path: path.join(shots, 'open-from-list.png') });
+  await page.screenshot({ path: path.join(shots, 'open-updated-file.png') });
 
   await page.locator('#pf-other').click();
   const broken = path.join(root, 'test-results', 'broken.ucprofile.json');
@@ -518,24 +551,12 @@ test('save a profile file, open it, open a browser profile, reject a broken file
   await expect(page.locator('#pf-open-err')).toHaveText('This file is not valid JSON.');
   await expect(page.locator('#pf-landing')).toBeVisible();
   await expect(page.locator('#pf-editor')).toBeHidden();
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ld_output_formats_v1') || '[]'));
-  expect(stored).toHaveLength(1);
-  expect(stored[0].name).toBe('OPENME');
+  expect(await page.evaluate(() => localStorage.getItem('ld_output_formats_v1'))).toBe(null);
   await page.screenshot({ path: path.join(shots, 'open-broken.png') });
 
-  await page.evaluate(() => {
-    const list = JSON.parse(localStorage.getItem('ld_output_formats_v1') || '[]');
-    delete list[0].layout.cells;
-    delete list[0].layout.R;
-    delete list[0].layout.C;
-    localStorage.setItem('ld_output_formats_v1', JSON.stringify(list));
-  });
-  await page.reload();
-  await page.locator('#create-output-profile').click();
   await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/paint-feedback.xlsx'));
-  await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: OPENME');
+  await expect(page.locator('#pf-profile-title')).toHaveText('New profile');
   await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
-  await expect(page.locator('#pDigits')).toHaveValue('11');
-  await expect(page.locator('#pf-save')).toBeEnabled();
-  await page.screenshot({ path: path.join(shots, 'open-old-profile.png') });
+  await expect(page.locator('#pType')).toHaveValue('');
+  await page.screenshot({ path: path.join(shots, 'open-drop-starts-new.png') });
 });
