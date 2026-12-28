@@ -870,3 +870,126 @@ test('assign arrow highlights the zone and assigns every highlighted cell', asyn
   await page.locator('#pf-assign-pop button[data-assign="cancel"]').click();
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+async function arrowVector(page) {
+  return page.locator('#pf-assign-arrow').evaluate(svg => ({
+    x1: Number(svg.dataset.x1),
+    y1: Number(svg.dataset.y1),
+    x2: Number(svg.dataset.x2),
+    y2: Number(svg.dataset.y2),
+    endR: Number(svg.dataset.endR),
+    endC: Number(svg.dataset.endC),
+  }));
+}
+
+async function badgesOnCells(page, cells) {
+  return page.evaluate(owned => {
+    const set = new Set(owned);
+    const stops = [...document.querySelectorAll('#pf-grid .hdl.stop')].filter(el => {
+      const td = el.closest('td[data-r]');
+      return td && set.has(td.dataset.r + ':' + td.dataset.c);
+    });
+    const pins = [...document.querySelectorAll('#pf-pins .hdl.rel')].map(el => {
+      const box = el.getBoundingClientRect();
+      const td = [...document.querySelectorAll('#pf-grid td[data-r]')].find(cell => {
+        const bb = cell.getBoundingClientRect();
+        return box.left < bb.right && box.right > bb.left && box.top < bb.bottom && box.bottom > bb.top
+          && set.has(cell.dataset.r + ':' + cell.dataset.c);
+      });
+      return td ? td.dataset.r + ':' + td.dataset.c : null;
+    }).filter(Boolean);
+    return { stops: stops.length, pins };
+  }, cells);
+}
+
+async function badgeMetrics(page, selector) {
+  return page.locator(selector).first().evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return {
+      width: box.width,
+      height: box.height,
+      background: style.backgroundColor,
+      color: style.color,
+    };
+  });
+}
+
+test('unlimited badges stay clean, frozen arrow keeps the release direction, and icons stay compact', async ({ page }) => {
+  test.setTimeout(120000);
+  fs.mkdirSync(shots, { recursive: true });
+  const errors = [];
+  page.on('pageerror', err => errors.push(String(err)));
+  page.on('console', msg => {
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    if (/Failed to load resource: net::ERR_FAILED/.test(text)) return;
+    errors.push(text);
+  });
+
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/post-livraison.xlsx'));
+  await expect(page.locator('#pf-editor')).toBeVisible();
+
+  const headerB = page.locator('#pf-grid td.hd', { hasText: 'Customs Code CH' });
+  await headerB.click();
+  const handle = page.locator('#pf-grid td.hd.sel .hdl.assign');
+  await expect(handle).toBeVisible();
+  await expect(handle.locator('svg circle')).toHaveCount(1);
+  await expect(handle.locator('svg path')).toHaveCount(0);
+  const handleSize = await badgeMetrics(page, '#pf-grid td.hd.sel .hdl.assign');
+  expect(handleSize.width).toBeLessThanOrEqual(18);
+  expect(handleSize.height).toBeLessThanOrEqual(18);
+  expect(handleSize.background).toMatch(/rgba?\(255,\s*255,\s*255/);
+
+  const headerBox = await headerB.evaluate(el => ({ r: +el.dataset.r, c: +el.dataset.c }));
+  const downCell = page.locator(`#pf-grid td[data-r="${headerBox.r + 6}"][data-c="${headerBox.c}"]`);
+  await stroke(page, mid(await box(handle)), mid(await box(downCell)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await page.locator('#pf-assign-pop button[data-assign="rel"]').click();
+  const downOwned = await cellsOwnedBy(page, headerBox.r, headerBox.c);
+  const downBadges = await badgesOnCells(page, downOwned);
+  expect(downBadges.stops).toBe(0);
+  expect(downBadges.pins).toHaveLength(1);
+  const relSize = await badgeMetrics(page, '#pf-pins .hdl.rel');
+  expect(relSize.width).toBeLessThanOrEqual(18);
+  expect(relSize.height).toBeLessThanOrEqual(18);
+  expect(relSize.background).toMatch(/rgba?\(255,\s*255,\s*255/);
+  const covered = await downCell.evaluate(td => (td.childNodes[0] ? td.childNodes[0].textContent : td.textContent).trim());
+  expect(covered.length).toBeGreaterThan(0);
+  await page.screenshot({ path: path.join(shots, 'engine-unlimited-clean-badges.png') });
+
+  const headerCell = await openSideCell(page);
+  const e3 = page.locator('#pf-grid td[data-r="2"][data-c="4"]');
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(e3)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await expect(page.locator('#pf-assign-arrow')).toBeVisible();
+  const frozen = await arrowVector(page);
+  expect(frozen.endR).toBe(2);
+  expect(frozen.endC).toBe(4);
+  expect(frozen.x2).toBeGreaterThan(frozen.x1);
+  expect(Math.abs(frozen.y2 - frozen.y1)).toBeLessThan(12);
+  await page.screenshot({ path: path.join(shots, 'engine-frozen-arrow-right.png') });
+  await page.locator('#pf-assign-pop button[data-assign="rel"]').click();
+  const rightOwned = await cellsOwnedBy(page, 2, 1);
+  const rightBadges = await badgesOnCells(page, rightOwned);
+  expect(rightBadges.stops).toBe(0);
+  expect(rightBadges.pins).toHaveLength(1);
+
+  await page.locator('#pf-undo').click();
+  await headerCell.click();
+  const stopCell = page.locator('#pf-grid td[data-r="3"][data-c="1"]');
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(stopCell)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await page.locator('#pf-assign-pop button[data-assign="stop"]').click();
+  const stopSize = await badgeMetrics(page, '#pf-grid .hdl.stop');
+  expect(stopSize.width).toBeLessThanOrEqual(18);
+  expect(stopSize.height).toBeLessThanOrEqual(18);
+  expect(stopSize.background).toMatch(/rgba?\(255,\s*255,\s*255/);
+  await expect(page.locator('#pf-grid .hdl.stop svg path')).toHaveCount(2);
+  expect(errors, errors.join('\n')).toEqual([]);
+});

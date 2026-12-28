@@ -703,6 +703,27 @@ test('a header zone assigns every non-header cell and skips other headers', () =
   assert.deepEqual(ownedRight.sort(), ['2:2', '2:3', '2:4', '2:5']);
 });
 
+test('unlimited assign keeps one open range and no fixed leftover on that column', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
+  const state = w.pfPaint.state();
+  const header = state.headers.find(h => h.label === 'Customs Code CH');
+  assert.ok(header);
+  const endRow = header.r + 6;
+  w.pfPaint.assignHeaderData(header.id, { r1: header.r, r2: endRow, c1: header.c, c2: header.c }, true, { r: endRow, c: header.c });
+  const own = [];
+  for (const b of state.blocks) {
+    if (b.kind !== 'dt') continue;
+    if (header.c < b.c1 || header.c > b.c2) continue;
+    if (b.links[header.c] !== header.id) continue;
+    own.push(b);
+  }
+  assert.ok(own.length);
+  assert.equal(own.some(b => !b.rel && !b.unlim), false);
+  const neighborStops = state.blocks.filter(b => b.kind === 'dt' && b.c1 === 0 && b.c2 === 0 && !b.rel && !b.unlim && b.r2 === endRow);
+  assert.equal(neighborStops.length, 0);
+});
+
 test('older profile files without the new settings still open and render', () => {
   const w = loadApp();
   w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
