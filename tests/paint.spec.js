@@ -589,18 +589,19 @@ test('profile format, consolidation, and a side-by-side cell survive save and op
     await stroke(page, mid(await box(headerCell)));
   }
   await expect(headerCell).toHaveClass(/hd/);
-  await page.locator('#pf-palette [data-tool="ptr"]').click();
   await headerCell.click();
   await expect(page.locator('#pType')).toBeVisible();
   await page.locator('#pType').selectOption('Internal reference');
   await page.locator('input[name="src"][value="ask"]').check();
-
-  await page.locator('#pf-palette [data-tool="ptr"]').click();
-  await headerCell.click();
-  await tool(page, 'dt');
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign')).toBeVisible();
   const dataCell = page.locator('#pf-grid td[data-r="2"][data-c="2"]');
-  await stroke(page, mid(await box(dataCell)));
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(dataCell)));
   await expect(dataCell).toHaveClass(/dt/);
+
+  await page.locator('#pf-cons-light').check();
+  await expect(page.locator('#pf-cons-wait')).toHaveText('Set a type on every header first.');
+  await expect(page.locator('#pf-cons-keys input[data-cons-key="A5"]')).toHaveCount(0);
+  await page.locator('#pf-cons-off').check();
 
   await page.locator('#pf-palette [data-tool="ptr"]').click();
   await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
@@ -629,6 +630,7 @@ test('profile format, consolidation, and a side-by-side cell survive save and op
   await page.locator('#pf-enc-1252').check();
 
   await page.locator('#pf-cons-light').check();
+  await expect(page.locator('#pf-cons-hint')).toHaveText('More positions, full description.');
   await expect(page.locator('#pf-maxchars')).toBeVisible();
   await page.locator('#pf-maxchars').fill('40');
   await page.locator('#pf-maxchars').press('Tab');
@@ -637,8 +639,10 @@ test('profile format, consolidation, and a side-by-side cell survive save and op
   if (!(await tariffKey.isChecked())) await tariffKey.check();
   if (!(await originKey.isChecked())) await originKey.check();
   await page.locator('#pf-cons-full').check();
+  await expect(page.locator('#pf-cons-hint')).toHaveText('Less positions, description joined in one cell.');
   await expect(page.locator('#pf-max-wrap')).toBeHidden();
   await page.locator('#pf-cons-light').check();
+  await expect(page.locator('#pf-cons-keys .ord').first()).toHaveText('1');
   await expect(page.locator('#pf-maxchars')).toHaveValue('40');
   await page.screenshot({ path: path.join(shots, 'engine-configured.png') });
 
@@ -683,6 +687,7 @@ test('profile format, consolidation, and a side-by-side cell survive save and op
   await expect(page.locator('#pf-maxchars')).toHaveValue('40');
   await expect(page.locator('#pf-cons-keys input[data-cons-key="A5"]')).toBeChecked();
   await expect(page.locator('#pf-cons-keys input[data-cons-key="B5"]')).toBeChecked();
+  await expect(page.locator('#pf-cons-hint')).toHaveText('More positions, full description.');
   await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"]')).toHaveClass(/hd/);
   await expect(page.locator('#pf-grid td[data-r="2"][data-c="2"]')).toHaveClass(/dt/);
   await page.locator('#pf-grid td[data-r="2"][data-c="1"]').click();

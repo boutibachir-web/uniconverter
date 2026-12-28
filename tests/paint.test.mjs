@@ -488,6 +488,13 @@ test('profile consolidation honours off, light, full, and criteria fields', () =
   }, records).rows;
   assert.equal(tariffOnly.length, 1);
   assert.equal(tariffOnly[0].v, '7.75');
+  const ordered = w.consolidateOutputRows({
+    name: 'Ordered', format: 'xlsx', repeatTypes: true, columns,
+    consolidation: { mode: 'full', maxChars: 256, keys: ['A1', 'B1'] },
+  }, records).rows;
+  assert.equal(ordered.length, 2);
+  assert.equal(ordered[0].t, '11111111');
+  assert.equal(ordered[0].o, 'FR');
 
   const lightFit = w.consolidateOutputRows({
     name: 'LightFit', format: 'xlsx', repeatTypes: true, columns,

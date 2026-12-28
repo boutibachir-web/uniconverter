@@ -478,9 +478,12 @@ body.format-mode .hdr{display:none}
 #pf-profile-bar label.opt{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;padding:3px 7px;border:1px solid var(--pf-line);border-radius:7px;background:#F7F7FA}
 #pf-profile-bar label.opt:has(input:checked){border-color:#B9D7FF;background:#F0F6FF}
 #pf-profile-bar input[type=number]{width:64px;height:26px;border:1px solid #D1D1D6;border-radius:7px;padding:0 6px}
-#pf-csv-opts[hidden],#pf-cons-extra[hidden],#pf-max-wrap[hidden]{display:none !important}
+#pf-csv-opts[hidden],#pf-cons-extra[hidden],#pf-max-wrap[hidden],#pf-cons-hint[hidden],#pf-cons-wait[hidden]{display:none !important}
+#pf-cons-hint,#pf-cons-wait{font-size:11px;color:#6E6E73;max-width:280px;line-height:1.3}
 #pf-cons-keys{display:flex;flex-wrap:wrap;gap:4px 8px;max-width:520px}
 #pf-cons-keys label{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}
+#pf-cons-keys .ord{min-width:14px;font-size:10px;font-weight:700;color:#0B3F85}
+#ph-format .hdl.assign{width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800;line-height:1;border-radius:4px;background:#0B3F85;cursor:crosshair}
 #pf-status{flex:0 0 52px;display:flex;align-items:center;gap:10px;padding:0 4px;font-size:12.5px}
 #pf-status .pill{padding:6px 12px;border-radius:8px}
 #pf-status.blocked .pill{background:#FFF3F0;color:#9B1D15;border:1px solid #FFD8D3}
@@ -591,12 +594,14 @@ body.format-mode .hdr{display:none}
         <label class="opt"><input type="radio" name="pf-cons" id="pf-cons-off" value="off" checked> Off</label>
         <label class="opt"><input type="radio" name="pf-cons" id="pf-cons-light" value="light"> Light</label>
         <label class="opt"><input type="radio" name="pf-cons" id="pf-cons-full" value="full"> Full</label>
+        <span id="pf-cons-hint" hidden></span>
         <span id="pf-cons-extra" hidden>
           <span id="pf-max-wrap" hidden>
             <span class="t">Max characters</span>
             <input type="number" id="pf-maxchars" min="1" step="1" value="256">
           </span>
-          <span class="t">Criteria</span>
+          <span class="t">Group by</span>
+          <span id="pf-cons-wait" hidden>Set a type on every header first.</span>
           <span id="pf-cons-keys"></span>
         </span>
       </div>
@@ -5955,7 +5960,14 @@ function ofColumnMatchesKey(col, key) {
 }
 function ofConsolidationKeys(columns, consolidation) {
   const keys = consolidation && Array.isArray(consolidation.keys) ? consolidation.keys : [];
-  if (keys.length) return columns.filter(c => keys.some(k => ofColumnMatchesKey(c, k)));
+  if (keys.length) {
+    const ordered = [];
+    keys.forEach(k => {
+      const col = columns.find(c => ofColumnMatchesKey(c, k));
+      if (col && ordered.indexOf(col) < 0) ordered.push(col);
+    });
+    return ordered;
+  }
   return columns.filter(c => c.options && c.options.paint && c.options.paint.group === 'group');
 }
 function ofPackJoined(parts, maxChars) {
@@ -6592,7 +6604,8 @@ function applyRect(tool,q){
     for(let r=q.r1;r<=q.r2&&n<400;r++)for(let c=q.c1;c<=q.c2;c++){
       if(!filled(r,c)||headerAt(r,c))continue;n++;
       carve({r1:r,r2:r,c1:c,c2:c});
-      addHeaderCell(r,c,""); // manual header: never re-attaches old auto-detected data
+      const added=addHeaderCell(r,c,""); // manual header: never re-attaches old auto-detected data
+      S.selHid=added.id;S.openHid=added.id;
     }
     return null;
   }
@@ -6602,8 +6615,8 @@ function applyRect(tool,q){
     for(let c=q.c1;c<=q.c2;c++){
       let h=null;
       const sel=S.selHid?headerById(S.selHid):null;
-      // a selected header can own a single cell anywhere on the sheet
-      if(sel&&single)h=sel;
+      // a selected header owns the painted cells, even when they are not beside it
+      if(sel)h=sel;
       // selected header (chosen with the pointer) wins if it is above in this column or left on this row
       if(!h&&sel&&((sel.c===c&&sel.r<q.r1)||(q.r1===q.r2&&sel.r===q.r1&&sel.c<c)))h=sel;
       if(!h)h=nearestHeaderAbove(c,q.r1);
@@ -6828,7 +6841,7 @@ function renderGrid(){
       const x=cellAt(r,c),k=K(r,c),o=own.get(k);const cls=[];let inner=x?esc(x.text):"";
       if(x&&x.t==="n")cls.push("num");
       if(o){
-        if(o.kind==="hd"){cls.push("hd");inner+=`<span class="bdg">${num.get(o.h.id)}</span>`}
+        if(o.kind==="hd"){cls.push("hd");inner+=`<span class="bdg">${num.get(o.h.id)}</span>`;if(S.selHid===o.h.id)inner+=`<span class="hdl assign" data-hid="${o.h.id}" title="Drag to assign this header's data">↘</span>`}
         else if(o.kind==="dt"){if(o.h){cls.push("dt");inner+=`<span class="bdg d">${num.get(o.h.id)}</span>`}else if(x){cls.push("un");if(o.b.manual)cls.push("dt")}}
         else cls.push(o.kind);
       }else if(x)cls.push("un");
@@ -6962,12 +6975,19 @@ function renderProfileBar(){
   pf$("pf-cons-extra").hidden=mode==="off";
   pf$("pf-max-wrap").hidden=mode!=="light";
   pf$("pf-maxchars").value=String(ofNormalizeMaxChars(S.consolidation.maxChars));
-  const keys=new Set(S.consolidation.keys||[]);
-  pf$("pf-cons-keys").innerHTML=S.headers.slice().sort((a,b)=>a.r-b.r||a.c-b.c).map(h=>{
+  const hint=pf$("pf-cons-hint");
+  hint.hidden=mode==="off";
+  hint.textContent=mode==="light"?"More positions, full description.":mode==="full"?"Less positions, description joined in one cell.":"";
+  const typed=S.headers.length>0&&S.headers.every(h=>h.type);
+  pf$("pf-cons-wait").hidden=typed||mode==="off";
+  const order=(S.consolidation.keys||[]).slice();
+  pf$("pf-cons-keys").hidden=!typed;
+  pf$("pf-cons-keys").innerHTML=!typed?"":S.headers.filter(h=>h.type).slice().sort((a,b)=>a.r-b.r||a.c-b.c).map(h=>{
     const key=headerCellKey(h);
-    const on=keys.has(key)||keys.has(h.label)||keys.has(String(h.id));
-    return `<label><input type="checkbox" data-cons-key="${esc(key)}" ${on?"checked":""}> ${esc(h.label||key)}</label>`;
-  }).join("")||"<span>No headers yet</span>";
+    const at=order.findIndex(k=>k===key||k===h.label||k===String(h.id));
+    const on=at>=0;
+    return `<label><input type="checkbox" data-cons-key="${esc(key)}" ${on?"checked":""}> ${on?`<span class="ord">${at+1}</span>`:""}${esc(h.type)}</label>`;
+  }).join("")||"<span>No typed headers yet</span>";
 }
 function renderAll(){
   CUR.zc={};CUR.own=owners();CUR.un=computeUnassigned(CUR.own);CUR.num=numberHeaders();
@@ -7087,10 +7107,27 @@ function strokeRect(st){
   if(st.mode==="cols"){r1=0;r2=S.R-1}
   return{r1:Math.min(r1,r2),r2:Math.max(r1,r2),c1:Math.min(c1,c2),c2:Math.max(c1,c2)};
 }
+function assignHeaderData(hid,q){
+  const h=headerById(hid);if(!h)return;
+  let r1=Infinity,r2=-1,c1=Infinity,c2=-1;
+  for(let r=q.r1;r<=q.r2;r++)for(let c=q.c1;c<=q.c2;c++){
+    if(headerAt(r,c))continue;
+    if(r<r1)r1=r;if(r>r2)r2=r;if(c<c1)c1=c;if(c>c2)c2=c;
+  }
+  if(r2<0)return;
+  const links={};
+  for(let c=c1;c<=c2;c++)links[c]=hid;
+  for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){
+    if(headerAt(r,c))continue;
+    carve({r1:r,r2:r,c1:c,c2:c});
+  }
+  S.blocks.push({id:S.nextBid++,kind:"dt",r1,c1,r2,c2,rel:false,links,manual:true});
+}
 function liveStroke(){
   restore(stroke.pre);
   stroke.q=strokeRect(stroke);
-  stroke.igId=applyRect(stroke.tool,stroke.q);
+  if(stroke.assignHid)assignHeaderData(stroke.assignHid,stroke.q);
+  else stroke.igId=applyRect(stroke.tool,stroke.q);
   renderAll();
 }
 function beginStroke(tool,mode,r,c){
@@ -7104,6 +7141,7 @@ function finishStroke(){
     PEND={bid:st.igId,pre:st.pre,q:st.q};
     renderAll();showIgnorePopover(st.q);return;
   }
+  if(st.tool==="hd"){S.tool="ptr";}
   if(snap()!==st.pre)pushHist(st.pre);
   S.fresh=new Set();renderAll();
 }
@@ -7117,6 +7155,16 @@ function updateStrokeFrom(x,y){
 gs.addEventListener("contextmenu",e=>e.preventDefault());
 gs.addEventListener("mousedown",e=>{
   if(!S)return;
+  const assignH=e.target.closest(".hdl.assign");
+  if(assignH){
+    e.stopPropagation();e.preventDefault();
+    const hid=+assignH.dataset.hid;
+    S.selHid=hid;S.openHid=hid;S.tool="ptr";
+    const td=assignH.closest("td[data-r]");
+    beginStroke("dt","cells",td?+td.dataset.r:0,td?+td.dataset.c:0);
+    stroke.assignHid=hid;
+    return;
+  }
   if(e.target.closest(".hdl")){e.stopPropagation();e.preventDefault();return}
   // scrollbar? the scrollbar lies outside the client area of the scroll container
   const gb=gs.getBoundingClientRect();
@@ -7135,7 +7183,17 @@ gs.addEventListener("mousedown",e=>{
   const td=e.target.closest("td[data-r]");if(!td)return;
   const r=+td.dataset.r,c=+td.dataset.c;
   e.preventDefault();
-  if(tool==="ptr"){const h=headerAt(r,c);S.openHid=h?h.id:null;if(h)S.selHid=h.id;renderAll();return}
+  if(tool==="ptr"){
+    const h=headerAt(r,c);
+    if(h){S.openHid=h.id;S.selHid=h.id;renderAll();return}
+    if(S.selHid&&headerById(S.selHid)){
+      const pre=snap();
+      assignHeaderData(S.selHid,{r1:r,r2:r,c1:c,c2:c});
+      if(snap()!==pre)pushHist(pre);
+      renderAll();return;
+    }
+    S.openHid=null;renderAll();return;
+  }
   if(erase){const bc=pf$("pf-cursor");bc.innerHTML=toolSVG("er",32);bc.dataset.tool="er"}
   if(e.shiftKey&&anchor&&!erase){
     // shift-click: rectangle from the last stroke's start cell to this cell, one step
@@ -7213,8 +7271,9 @@ pf$("pf-profile-bar").addEventListener("change",e=>{
     if(!S.consolidation)S.consolidation={mode:"off",maxChars:256,keys:[]};
     const key=e.target.dataset.consKey;
     const keys=new Set(S.consolidation.keys||[]);
-    if(e.target.checked)keys.add(key);else keys.delete(key);
-    S.consolidation.keys=[...keys];
+    const list=(S.consolidation.keys||[]).filter(k=>k!==key);
+    if(e.target.checked)list.push(key);
+    S.consolidation.keys=list;
     renderAll();
   }
 });
