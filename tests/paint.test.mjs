@@ -659,6 +659,32 @@ test('painted side-by-side cells save exact coordinates and reopen', () => {
   assert.equal(grid.rows[2][2], 'ASKED');
 });
 
+test('a header zone assigns every non-header cell and skips other headers', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('side-cell.xlsx'), 'side-cell.xlsx');
+  const state = w.pfPaint.state();
+  let header = state.headers.find(h => h.r === 2 && h.c === 1);
+  if (!header) {
+    header = { id: state.nextId++, r: 2, c: 1, label: 'Kundenreferenz:', type: 'Internal reference', source: 'ask', fixedValue: '' };
+    state.headers.push(header);
+  }
+  const zone = { r1: 1, r2: 3, c1: 0, c2: 2 };
+  const cells = w.pfPaint.assignableCells(zone);
+  assert.deepEqual(Array.from(cells, x => x.r + ':' + x.c).sort(), ['1:0', '1:1', '1:2', '2:0', '2:2', '3:0', '3:1', '3:2']);
+  assert.equal(cells.some(x => state.headers.some(h => h.r === x.r && h.c === x.c)), false);
+  w.pfPaint.assignHeaderData(header.id, zone, false);
+  const owned = [];
+  for (const b of state.blocks) {
+    if (b.kind !== 'dt') continue;
+    for (let r = b.r1; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) {
+      if (b.links[c] === header.id) owned.push(r + ':' + c);
+    }
+  }
+  assert.deepEqual(owned.sort(), ['1:0', '1:1', '1:2', '2:0', '2:2', '3:0', '3:1', '3:2']);
+  assert.equal(state.headers.some(h => h.r === 2 && h.c === 1), true);
+  assert.equal(state.headers.some(h => h.r === 4 && h.c === 1), true);
+});
+
 test('older profile files without the new settings still open and render', () => {
   const w = loadApp();
   w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
