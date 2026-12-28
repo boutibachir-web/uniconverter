@@ -493,7 +493,8 @@ body.format-mode .hdr{display:none}
 #pf-cons-keys .chip.drag{opacity:.38;transform:scale(.98);cursor:grabbing}
 #pf-cons-keys .chip.over{border-color:#0B3F85;box-shadow:0 -2px 0 #0B3F85}
 #pf-cons-keys .ord{min-width:14px;font-size:11px;font-weight:700;color:#0B3F85}
-#ph-format .hdl.assign{width:18px;height:18px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800;line-height:1;border-radius:4px;background:#0B3F85;cursor:crosshair;box-shadow:0 1px 3px rgba(11,63,133,.28)}
+#ph-format .hdl.assign{width:22px;height:18px;display:flex;align-items:center;justify-content:center;color:#fff;border-radius:999px;background:#0B3F85;cursor:crosshair;box-shadow:0 1px 3px rgba(11,63,133,.28)}
+#ph-format .hdl.assign svg{display:block;width:13px;height:13px}
 #ph-format .hdl.stop,#ph-format .hdl.rel{width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:800;line-height:1;border-radius:5px}
 #ph-format .hdl.stop svg{display:block;width:16px;height:16px}
 #pf-assign-arrow{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:visible}
@@ -6817,6 +6818,16 @@ function visibleRows(un){
   return out;
 }
 
+function fartherUnlim(b,r,c,last){
+  const dir=b.udir||"down";
+  if(dir.indexOf("up")>=0&&r!==last.r)return r<last.r;
+  if(dir.indexOf("down")>=0&&r!==last.r)return r>last.r;
+  if(dir.indexOf("left")>=0&&c!==last.c)return c<last.c;
+  if(dir.indexOf("right")>=0&&c!==last.c)return c>last.c;
+  if(r!==last.r)return r>last.r;
+  return c>last.c;
+}
+function assignIcon(){return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="12" r="3" fill="currentColor"/><path d="M10 12h10M16 8l4 4-4 4"/></svg>`}
 // relative blocks: one ∞ on the last visible cell of the block
 function placeRelPins(){
   const layer=pf$("pf-pins");if(!layer)return;
@@ -6831,7 +6842,7 @@ function placeRelPins(){
       if(r<q.r1||r>q.r2||c<q.c1||c>q.c2)continue;
       const bb=td.getBoundingClientRect();
       if(bb.bottom<viewTop+headH||bb.top>viewBottom)continue;
-      if(!last||r>last.r||(r===last.r&&c>last.c))last={r,c,bb};
+      if(!last||fartherUnlim(b,r,c,last))last={r,c,bb};
     }
     if(!last)continue;
     const size=22;
@@ -6880,7 +6891,7 @@ function renderGrid(){
       const x=cellAt(r,c),k=K(r,c),o=own.get(k);const cls=[];let inner=x?esc(x.text):"";
       if(x&&x.t==="n")cls.push("num");
       if(o){
-        if(o.kind==="hd"){cls.push("hd");if(S.selHid===o.h.id)cls.push("sel");inner+=`<span class="bdg">${num.get(o.h.id)}</span>`;if(S.selHid===o.h.id)inner+=`<span class="hdl assign" data-hid="${o.h.id}" title="Drag to assign this header's data">↘</span>`}
+        if(o.kind==="hd"){cls.push("hd");if(S.selHid===o.h.id)cls.push("sel");inner+=`<span class="bdg">${num.get(o.h.id)}</span>`;if(S.selHid===o.h.id)inner+=`<span class="hdl assign" data-hid="${o.h.id}" title="Drag to assign this header's data">${assignIcon()}</span>`}
         else if(o.kind==="dt"){if(o.h){cls.push("dt");if(S.selHid===o.h.id)cls.push("link-dt");inner+=`<span class="bdg d">${num.get(o.h.id)}</span>`}else if(x){cls.push("un");if(o.b.manual)cls.push("dt")}}
         else cls.push(o.kind);
       }else if(x)cls.push("un");
@@ -7216,6 +7227,17 @@ function assignDir(hid,target){
   if(!h||!target)return{up:false,down:true,left:false,right:false};
   return{up:target.r<h.r,down:target.r>h.r,left:target.c<h.c,right:target.c>h.c};
 }
+function dirKey(dir){
+  return [dir.up?"up":"",dir.down?"down":"",dir.left?"left":"",dir.right?"right":""].filter(Boolean).join("-")||"down";
+}
+function unlimitedLabel(hid,target){
+  const dir=assignDir(hid,target), marks=[];
+  if(dir.down)marks.push("↓");
+  if(dir.up)marks.push("↑");
+  if(dir.right)marks.push("→");
+  if(dir.left)marks.push("←");
+  return "∞ Unlimited in this direction ("+(marks.join("")||"↓")+")";
+}
 function unlimitedRect(q,dir){
   const downLast=S.tableEnd>=0?Math.max(q.r2,S.tableEnd):S.R-1;
   return{
@@ -7223,6 +7245,19 @@ function unlimitedRect(q,dir){
     r2:dir.down?downLast:q.r2,
     c1:dir.left?0:q.c1,
     c2:dir.right?S.C-1:q.c2
+  };
+}
+function visibleUnlimRect(q,dir){
+  let minR=q.r1,maxR=q.r2,minC=q.c1,maxC=q.c2;
+  for(const td of pf$("pf-grid").querySelectorAll("td[data-r]")){
+    const r=+td.dataset.r,c=+td.dataset.c;
+    if(r<minR)minR=r;if(r>maxR)maxR=r;if(c<minC)minC=c;if(c>maxC)maxC=c;
+  }
+  return{
+    r1:dir.up?minR:q.r1,
+    r2:dir.down?maxR:q.r2,
+    c1:dir.left?minC:q.c1,
+    c2:dir.right?maxC:q.c2
   };
 }
 function unlimitedCells(q,hid,target){
@@ -7254,7 +7289,7 @@ function extendAssignUnlimited(hid,q,target){
     carve(box);
     const links={};
     for(let c=box.c1;c<=box.c2;c++)links[c]=hid;
-    S.blocks.push({id:S.nextBid++,kind:"dt",r1:box.r1,c1:box.c1,r2:box.r2,c2:box.c2,rel:!!dir.down,unlim:true,links,manual:true});
+    S.blocks.push({id:S.nextBid++,kind:"dt",r1:box.r1,c1:box.c1,r2:box.r2,c2:box.c2,rel:!!dir.down,unlim:true,udir:dirKey(dir),links,manual:true});
   });
 }
 function paintAssignPreview(q,extend,hid,target){
@@ -7262,7 +7297,7 @@ function paintAssignPreview(q,extend,hid,target){
   assignableCells(q).forEach(({r,c})=>paintCell(r,c));
   if(!extend||!q)return;
   const dir=assignDir(hid,target);
-  const box=unlimitedRect(q,dir);
+  const box=visibleUnlimRect(q,dir);
   const seen=new Set();
   for(const td of pf$("pf-grid").querySelectorAll("td[data-r]")){
     const r=+td.dataset.r,c=+td.dataset.c;
@@ -7316,6 +7351,8 @@ function showAssignPop(hid,q,target){
   drawAssignArrow(hid,tip,null);
   const p=pf$("pf-assign-pop");
   pf$("pf-assign-title").textContent="Assign to "+(h.label||"header");
+  const relBtn=p.querySelector('button[data-assign="rel"]');
+  if(relBtn)relBtn.textContent=unlimitedLabel(hid,tip);
   p.hidden=false;
   const td=document.querySelector(`#pf-grid td[data-r="${tip.r}"][data-c="${tip.c}"]`);
   const bb=td?td.getBoundingClientRect():gs.getBoundingClientRect();

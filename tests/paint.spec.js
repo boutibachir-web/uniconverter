@@ -739,6 +739,7 @@ async function openSideCell(page) {
   }
   await headerCell.click();
   await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign')).toBeVisible();
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign svg circle')).toHaveCount(1);
   return headerCell;
 }
 
@@ -822,11 +823,12 @@ test('assign arrow highlights the zone and assigns every highlighted cell', asyn
   await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(side)));
   await expect(page.locator('#pf-assign-pop')).toBeVisible();
   expect(await highlightedCells(page)).toEqual(['2:2']);
-  await expect(page.locator('#pf-assign-pop button[data-assign="rel"]')).toHaveText('∞ Unlimited');
+  await expect(page.locator('#pf-assign-pop button[data-assign="rel"]')).toHaveText('∞ Unlimited in this direction (→)');
   await page.locator('#pf-assign-pop button[data-assign="rel"]').hover();
   const rightward = await highlightedCells(page);
   expect(rightward).toContain('2:2');
   expect(rightward).toContain('2:3');
+  expect(rightward).toContain('2:5');
   expect(rightward).not.toContain('3:2');
   expect(rightward).not.toContain('4:2');
   await expect(page.locator('#pf-grid td[data-r="2"][data-c="3"]')).toHaveClass(/pv-assign/);
@@ -836,17 +838,35 @@ test('assign arrow highlights the zone and assigns every highlighted cell', asyn
   await page.locator('#pf-assign-pop button[data-assign="rel"]').click();
   expect(await cellsOwnedBy(page, 2, 1)).toEqual(expect.arrayContaining(['2:2', '2:3', '2:4', '2:5']));
   expect(await cellsOwnedBy(page, 2, 1)).not.toContain('3:2');
+  await expect(page.locator('#pf-pins .hdl.rel').last()).toBeVisible();
 
   await page.locator('#pf-undo').click();
   await headerCell.click();
+  const below = page.locator('#pf-grid td[data-r="3"][data-c="1"]');
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(below)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await expect(page.locator('#pf-assign-pop button[data-assign="rel"]')).toHaveText('∞ Unlimited in this direction (↓)');
+  await page.locator('#pf-assign-pop button[data-assign="rel"]').hover();
+  const downward = await highlightedCells(page);
+  expect(downward).toContain('3:1');
+  expect(downward).toContain('5:1');
+  expect(downward).not.toContain('3:2');
+  expect(downward).not.toContain('4:1');
+  await page.locator('#pf-assign-pop button[data-assign="stop"]').hover();
+  expect(await highlightedCells(page)).toEqual(['3:1']);
+  await page.locator('#pf-assign-pop button[data-assign="cancel"]').click();
+
+  await headerCell.click();
   await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(upLeft)));
   await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await expect(page.locator('#pf-assign-pop button[data-assign="rel"]')).toHaveText('∞ Unlimited in this direction (↑←)');
   await page.locator('#pf-assign-pop button[data-assign="rel"]').hover();
   const upward = await highlightedCells(page);
   expect(upward).toContain('1:0');
   expect(upward).toContain('0:0');
   expect(upward).toContain('0:1');
   expect(upward).not.toContain('3:0');
+  await page.screenshot({ path: path.join(shots, 'engine-connector-handle.png') });
   await page.locator('#pf-assign-pop button[data-assign="cancel"]').click();
   expect(errors, errors.join('\n')).toEqual([]);
 });
