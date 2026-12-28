@@ -658,7 +658,7 @@ body.format-mode .hdr{display:none}
     <button class="x" type="button" data-assign="cancel" title="Cancel">✕</button>
     <div class="ah" id="pf-assign-title"></div>
     <button type="button" data-assign="stop">⤓ Data must stop here</button>
-    <button type="button" data-assign="rel">∞ Unlimited rows below</button>
+    <button type="button" data-assign="rel">∞ Unlimited</button>
   </div>
   <div id="pf-cursor" hidden></div>
   <dialog id="pf-dlg">
@@ -6698,10 +6698,11 @@ function toggleRel(bid){
   const b=S.blocks.find(x=>x.id===bid);if(!b)return;
   const pre=snap();
   let dir;const before=eff(b).r2;
-  if(!b.rel){
-    b.rel=true;dir="down";
+  if(b.unlim&&!b.rel){b.unlim=false;dir="up"}
+  else if(!b.rel){
+    b.rel=true;b.unlim=true;dir="down";
     if(b.r1<=S.tableEnd&&b.r2<S.tableEnd)carve({r1:b.r2+1,r2:S.tableEnd,c1:b.c1,c2:b.c2},b.id);
-  }else{b.rel=false;dir="up"}
+  }else{b.rel=false;b.unlim=false;dir="up"}
   pushHist(pre);
   FLOW={bid:b.id,dir,lo:Math.min(before,eff(b).r2),hi:Math.max(before,eff(b).r2)};
   renderAll();
@@ -6823,7 +6824,7 @@ function placeRelPins(){
   const gsR=gs.getBoundingClientRect();
   const viewBottom=gsR.top+gs.clientHeight, viewTop=gsR.top;
   const headH=(pf$("pf-grid").querySelector("thead")||{offsetHeight:0}).offsetHeight;
-  for(const b of S.blocks){if(!b.rel)continue;const q=eff(b);
+  for(const b of S.blocks){if(!b.rel&&!b.unlim)continue;const q=eff(b);
     let last=null;
     for(const td of pf$("pf-grid").querySelectorAll("td[data-r]")){
       const r=+td.dataset.r,c=+td.dataset.c;
@@ -6839,7 +6840,7 @@ function placeRelPins(){
     const el=document.createElement("span");
     el.className="hdl rel"+(b.kind==="ig"?" ig":"");
     el.dataset.bid=b.id;el.textContent="∞";
-    el.title="Unlimited rows below";
+    el.title="Unlimited";
     el.style.left=(x-gsR.left)+"px";el.style.top=(y-gsR.top)+"px";
     layer.appendChild(el);
   }
@@ -6852,7 +6853,7 @@ function renderGrid(){
   // handle position per block: bottom-right cell (skipped when the block already reaches the end of the sheet)
   const handles=new Map(),rowHandles=new Map();
   for(const b of S.blocks){const q=eff(b);
-    if(b.rel)continue; // relative blocks: pinned arrow drawn by placeRelPins()
+    if(b.rel||b.unlim)continue; // unlimited blocks: pinned mark drawn by placeRelPins()
     if(q.r2>=S.R-1)continue;
     const html=`<span class="hdl stop ${b.kind==="ig"?"ig":""}" data-bid="${b.id}" title="Data must stop here">${stopIcon()}</span>`;
     handles.set(K(q.r2,q.c2),(handles.get(K(q.r2,q.c2))||"")+html);
@@ -7041,7 +7042,7 @@ function renderAll(){
   CUR.zc={};CUR.own=owners();CUR.un=computeUnassigned(CUR.own);CUR.num=numberHeaders();
   computeFresh();
   renderPalette();renderGrid();renderPanel();renderProfileBar();renderStatus();applyCursor();
-  if(ASSIGN){paintAssignPreview(ASSIGN.q,!!ASSIGN.previewRel);drawAssignArrow(ASSIGN.hid,ASSIGN.target,null);}
+  if(ASSIGN){paintAssignPreview(ASSIGN.q,!!ASSIGN.previewRel,ASSIGN.hid,ASSIGN.target);drawAssignArrow(ASSIGN.hid,ASSIGN.target,null);}
   else if(PICK){
     if(PICK.q)paintAssignPreview(PICK.q,false);
     drawAssignArrow(PICK.hid,PICK.target||{r:headerById(PICK.hid).r,c:headerById(PICK.hid).c},PICK.px!=null?{x:PICK.px,y:PICK.py}:null);
@@ -7210,7 +7211,32 @@ function paintCell(r,c){
   const td=document.querySelector(`#pf-grid td[data-r="${r}"][data-c="${c}"]`);
   if(td)td.classList.add("pv-assign");
 }
-function assignHeaderData(hid,q,rel){
+function assignDir(hid,target){
+  const h=headerById(hid);
+  if(!h||!target)return{up:false,down:true,left:false,right:false};
+  return{up:target.r<h.r,down:target.r>h.r,left:target.c<h.c,right:target.c>h.c};
+}
+function unlimitedRect(q,dir){
+  const downLast=S.tableEnd>=0?Math.max(q.r2,S.tableEnd):S.R-1;
+  return{
+    r1:dir.up?0:q.r1,
+    r2:dir.down?downLast:q.r2,
+    c1:dir.left?0:q.c1,
+    c2:dir.right?S.C-1:q.c2
+  };
+}
+function unlimitedCells(q,hid,target){
+  const dir=assignDir(hid,target);
+  if(!dir.up&&!dir.down&&!dir.left&&!dir.right)return[];
+  const box=unlimitedRect(q,dir),out=[];
+  for(let r=box.r1;r<=box.r2;r++)for(let c=box.c1;c<=box.c2;c++){
+    if(r>=q.r1&&r<=q.r2&&c>=q.c1&&c<=q.c2)continue;
+    if(headerAt(r,c))continue;
+    out.push({r,c});
+  }
+  return out;
+}
+function assignHeaderData(hid,q,rel,target){
   const h=headerById(hid);if(!h||!q)return;
   const cells=assignableCells(q);if(!cells.length)return;
   mergeAssignRects(cells).forEach(box=>{
@@ -7219,31 +7245,28 @@ function assignHeaderData(hid,q,rel){
     for(let c=box.c1;c<=box.c2;c++)links[c]=hid;
     S.blocks.push({id:S.nextBid++,kind:"dt",r1:box.r1,c1:box.c1,r2:box.r2,c2:box.c2,rel:false,links,manual:true});
   });
-  if(rel)extendAssignDown(hid,q);
+  if(rel)extendAssignUnlimited(hid,q,target);
 }
-function extendAssignDown(hid,q){
-  const last=S.tableEnd>=0?S.tableEnd:S.R-1;
-  if(q.r2>=last)return;
-  const below=[];
-  for(let r=q.r2+1;r<=last;r++)for(let c=q.c1;c<=q.c2;c++){
-    if(headerAt(r,c))continue;
-    below.push({r,c});
-  }
-  mergeAssignRects(below).forEach(box=>{
+function extendAssignUnlimited(hid,q,target){
+  const dir=assignDir(hid,target);
+  const extra=unlimitedCells(q,hid,target);if(!extra.length)return;
+  mergeAssignRects(extra).forEach(box=>{
     carve(box);
     const links={};
     for(let c=box.c1;c<=box.c2;c++)links[c]=hid;
-    S.blocks.push({id:S.nextBid++,kind:"dt",r1:box.r1,c1:box.c1,r2:box.r2,c2:box.c2,rel:true,links,manual:true});
+    S.blocks.push({id:S.nextBid++,kind:"dt",r1:box.r1,c1:box.c1,r2:box.r2,c2:box.c2,rel:!!dir.down,unlim:true,links,manual:true});
   });
 }
-function paintAssignPreview(q,extend){
+function paintAssignPreview(q,extend,hid,target){
   document.querySelectorAll("#pf-grid td.pv-assign").forEach(td=>td.classList.remove("pv-assign"));
   assignableCells(q).forEach(({r,c})=>paintCell(r,c));
   if(!extend||!q)return;
+  const dir=assignDir(hid,target);
+  const box=unlimitedRect(q,dir);
   const seen=new Set();
   for(const td of pf$("pf-grid").querySelectorAll("td[data-r]")){
     const r=+td.dataset.r,c=+td.dataset.c;
-    if(r<=q.r2||c<q.c1||c>q.c2||headerAt(r,c))continue;
+    if(r<box.r1||r>box.r2||c<box.c1||c>box.c2||headerAt(r,c))continue;
     const k=K(r,c);if(seen.has(k))continue;seen.add(k);
     td.classList.add("pv-assign");
   }
@@ -7289,7 +7312,7 @@ function showAssignPop(hid,q,target){
   ASSIGN={hid,q:{r1:q.r1,r2:q.r2,c1:q.c1,c2:q.c2},target:tip,pre:snap(),previewRel:false};
   PICK=null;
   renderAll();
-  paintAssignPreview(ASSIGN.q,false);
+  paintAssignPreview(ASSIGN.q,false,hid,tip);
   drawAssignArrow(hid,tip,null);
   const p=pf$("pf-assign-pop");
   pf$("pf-assign-title").textContent="Assign to "+(h.label||"header");
@@ -7304,14 +7327,14 @@ function showAssignPop(hid,q,target){
 function previewAssignMode(rel){
   if(!ASSIGN)return;
   ASSIGN.previewRel=!!rel;
-  paintAssignPreview(ASSIGN.q,ASSIGN.previewRel);
+  paintAssignPreview(ASSIGN.q,ASSIGN.previewRel,ASSIGN.hid,ASSIGN.target);
   drawAssignArrow(ASSIGN.hid,ASSIGN.target,null);
 }
 function confirmAssign(rel){
   if(!ASSIGN)return;
   const pending=ASSIGN;ASSIGN=null;hideAssignPop();
   restore(pending.pre);
-  assignHeaderData(pending.hid,pending.q,rel);
+  assignHeaderData(pending.hid,pending.q,rel,pending.target);
   pushHist(pending.pre);
   renderAll();
 }

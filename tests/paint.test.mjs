@@ -683,6 +683,24 @@ test('a header zone assigns every non-header cell and skips other headers', () =
   assert.deepEqual(owned.sort(), ['1:0', '1:1', '1:2', '2:0', '2:2', '3:0', '3:1', '3:2']);
   assert.equal(state.headers.some(h => h.r === 2 && h.c === 1), true);
   assert.equal(state.headers.some(h => h.r === 4 && h.c === 1), true);
+
+  const fresh = loadApp();
+  fresh.pfPaint.loadWorkbook(workbook('side-cell.xlsx'), 'side-cell.xlsx');
+  const again = fresh.pfPaint.state();
+  let ref = again.headers.find(h => h.r === 2 && h.c === 1);
+  if (!ref) {
+    ref = { id: again.nextId++, r: 2, c: 1, label: 'Kundenreferenz:', type: 'Internal reference', source: 'ask', fixedValue: '' };
+    again.headers.push(ref);
+  }
+  fresh.pfPaint.assignHeaderData(ref.id, { r1: 2, r2: 2, c1: 1, c2: 2 }, true, { r: 2, c: 2 });
+  const ownedRight = [];
+  for (const b of again.blocks) {
+    if (b.kind !== 'dt') continue;
+    for (let r = b.r1; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) {
+      if (b.links[c] === ref.id) ownedRight.push(r + ':' + c);
+    }
+  }
+  assert.deepEqual(ownedRight.sort(), ['2:2', '2:3', '2:4', '2:5']);
 });
 
 test('older profile files without the new settings still open and render', () => {
