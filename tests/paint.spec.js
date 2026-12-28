@@ -86,7 +86,7 @@ async function paintFile(page, file, shot, tariffLabel) {
 
   const pin = page.locator('#pf-pins .hdl').first();
   await pin.dblclick();
-  const handle = page.locator('#pf-grid .hdl').first();
+  const handle = page.locator('#pf-grid .hdl.stop').first();
   await handle.scrollIntoViewIfNeeded();
   await expect(handle).toBeVisible();
   await handle.dblclick();
@@ -339,7 +339,7 @@ test('feedback fixes: mixed dates, arrows, mapping, empty cells, loaded profile'
 
   const headers = page.locator('#pf-grid td.hd');
   await expect(headers).toHaveCount(6);
-  await expect(page.locator('#pf-pins .hdl.rel')).toHaveCount(6);
+  await expect(page.locator('#pf-pins .hdl.rel')).toHaveCount(1);
   await page.screenshot({ path: path.join(shots, 'feedback-arrows.png') });
 
   await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
@@ -559,4 +559,440 @@ test('save a profile file, open it, save again, reject a broken file', async ({ 
   await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
   await expect(page.locator('#pType')).toHaveValue('');
   await page.screenshot({ path: path.join(shots, 'open-drop-starts-new.png') });
+});
+
+test('profile format, consolidation, and a side-by-side cell survive save and open', async ({ page }) => {
+  test.setTimeout(120000);
+  fs.mkdirSync(shots, { recursive: true });
+  const errors = [];
+  page.on('pageerror', err => errors.push(String(err)));
+  page.on('console', msg => {
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    if (/Failed to load resource: net::ERR_FAILED/.test(text)) return;
+    errors.push(text);
+  });
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.screenshot({ path: path.join(shots, 'engine-landing-before.png') });
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/side-cell.xlsx'));
+  await expect(page.locator('#pf-editor')).toBeVisible();
+  await expect(page.locator('#pf-grid td', { hasText: 'Kundenreferenz:' })).toBeVisible();
+  await page.screenshot({ path: path.join(shots, 'engine-before-paint.png') });
+
+  const headerCell = page.locator('#pf-grid td[data-r="2"][data-c="1"]');
+  if (!(await headerCell.evaluate(el => el.classList.contains('hd')))) {
+    await tool(page, 'hd');
+    await stroke(page, mid(await box(headerCell)));
+  }
+  await expect(headerCell).toHaveClass(/hd/);
+  await headerCell.click();
+  await expect(page.locator('#pType')).toBeVisible();
+  await page.locator('#pType').selectOption('Internal reference');
+  await page.locator('input[name="src"][value="ask"]').check();
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign')).toBeVisible();
+  const dataCell = page.locator('#pf-grid td[data-r="2"][data-c="2"]');
+  await page.locator('#pf-grid td[data-r="0"][data-c="0"]').click();
+  await expect(page.locator('#pf-panel')).toBeHidden();
+  await expect(dataCell).not.toHaveClass(/dt/);
+  await headerCell.click();
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign')).toBeVisible();
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(dataCell)));
+  await expect(dataCell).toHaveClass(/pv-assign/);
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await expect(page.locator('#pf-assign-arrow')).toBeVisible();
+  await expect(page.locator('#pf-assign-title')).toHaveText('Assign to Kundenreferenz:');
+  await page.screenshot({ path: path.join(shots, 'engine-assign-preview.png') });
+  await page.locator('#pf-assign-pop button[data-assign="cancel"]').click();
+  await expect(page.locator('#pf-assign-pop')).toBeHidden();
+  await expect(page.locator('#pf-assign-arrow')).toBeHidden();
+  await expect(dataCell).not.toHaveClass(/dt/);
+  await headerCell.click();
+  await page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign').click();
+  await dataCell.click();
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await page.locator('#pf-assign-pop button[data-assign="stop"]').click();
+  await expect(page.locator('#pf-assign-arrow')).toBeHidden();
+  await expect(dataCell).toHaveClass(/dt/);
+  await headerCell.click();
+  await expect(dataCell).toHaveClass(/link-dt/);
+  await expect(page.locator('#pf-grid .hdl.stop').first()).toBeVisible();
+  await expect(page.locator('#pf-grid .hdl.stop').first()).toHaveAttribute('title', 'Data must stop here');
+
+  await page.locator('#pf-cons-light').check();
+  await expect(page.locator('#pf-cons-wait')).toHaveText('Set a type on every header first.');
+  await expect(page.locator('#pf-cons-keys [data-cons-key="A5"]')).toHaveCount(0);
+  await page.locator('#pf-cons-off').check();
+
+  await page.locator('#pf-palette [data-tool="ptr"]').click();
+  await page.locator('#pf-grid td.hd', { hasText: 'Tariff' }).click();
+  await page.locator('#pType').selectOption('Tariff number');
+  await page.locator('#pf-grid td.hd', { hasText: 'Origin' }).click();
+  await page.locator('#pType').selectOption('Country of origin');
+  await page.locator('#pf-grid td.hd', { hasText: 'Goods' }).click();
+  await page.locator('#pType').selectOption('Goods description');
+  await page.locator('#pf-more').locator('summary').click();
+  await page.locator('#pGroup').selectOption('join');
+  await page.locator('#pf-grid td.hd', { hasText: 'Value' }).click();
+  await page.locator('#pType').selectOption('Value');
+  await page.locator('#pf-grid td.hd', { hasText: 'Invoice date' }).click();
+  await page.locator('#pType').selectOption('Invoice date');
+  await page.locator('#pf-grid td.hd', { hasText: 'Note' }).click();
+  await page.locator('#pType').selectOption('Other');
+
+  await page.locator('#pf-out-csv').check();
+  await expect(page.locator('#pf-csv-opts')).toBeVisible();
+  await page.locator('#pf-sep-comma').check();
+  await page.locator('#pf-enc-utf8').check();
+  await page.locator('#pf-out-xlsx').check();
+  await expect(page.locator('#pf-csv-opts')).toBeHidden();
+  await page.locator('#pf-out-csv').check();
+  await page.locator('#pf-sep-semi').check();
+  await page.locator('#pf-enc-1252').check();
+
+  await page.locator('#pf-cons-light').check();
+  await expect(page.locator('#pf-cons-hint')).toHaveText('More positions, full description.');
+  await expect(page.locator('#pf-maxchars')).toBeVisible();
+  await page.locator('#pf-maxchars').fill('40');
+  await page.locator('#pf-maxchars').press('Tab');
+  const tariffKey = page.locator('#pf-cons-keys [data-cons-add="A5"]');
+  const originKey = page.locator('#pf-cons-keys [data-cons-add="B5"]');
+  if (await tariffKey.count()) await tariffKey.click();
+  if (await originKey.count()) await originKey.click();
+  await expect(page.locator('#pf-cons-keys .cascade .chip')).toHaveCount(2);
+  await page.locator('#pf-cons-full').check();
+  await expect(page.locator('#pf-cons-hint')).toHaveText('Less positions, description joined in one cell.');
+  await expect(page.locator('#pf-max-wrap')).toBeHidden();
+  await page.locator('#pf-cons-light').check();
+  await expect(page.locator('#pf-cons-keys .ord').first()).toHaveText('1');
+  await expect(page.locator('#pf-maxchars')).toHaveValue('40');
+  await page.screenshot({ path: path.join(shots, 'engine-configured.png') });
+
+  await expect(page.locator('#pf-save')).toBeEnabled();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#pf-save').click();
+  await page.locator('#pf-name').fill('SIDEBY');
+  await page.locator('#pf-dlg-ok').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('SIDEBY.ucprofile.json');
+  const savedFile = path.join(root, 'test-results', 'SIDEBY.ucprofile.json');
+  await download.saveAs(savedFile);
+  const packed = JSON.parse(fs.readFileSync(savedFile, 'utf8'));
+  expect(packed.format).toBe('csv');
+  expect(packed.csvSeparator).toBe(';');
+  expect(packed.encoding).toBe('windows-1252');
+  expect(packed.consolidation.mode).toBe('light');
+  expect(packed.consolidation.maxChars).toBe(40);
+  expect(packed.consolidation.keys).toEqual(expect.arrayContaining(['A5', 'B5']));
+  const ref = packed.columns.find(c => c.header === 'Kundenreferenz:');
+  expect(ref.headerRow).toBe(3);
+  expect(ref.headerCol).toBe('B');
+  expect(ref.col).toBe('C');
+  expect(ref.dataStartRow).toBe(3);
+  expect(ref.dataEndRow).toBe(3);
+  expect(ref.source.kind).toBe('ask');
+  expect(await page.evaluate(() => localStorage.getItem('ld_output_formats_v1'))).toBe(null);
+  await page.screenshot({ path: path.join(shots, 'engine-saved.png') });
+
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('#pf-open').click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles(savedFile);
+  await expect(page.locator('#pf-profile-title')).toHaveText('Loaded profile: SIDEBY');
+  await expect(page.locator('#pf-out-csv')).toBeChecked();
+  await expect(page.locator('#pf-csv-opts')).toBeVisible();
+  await expect(page.locator('#pf-sep-semi')).toBeChecked();
+  await expect(page.locator('#pf-enc-1252')).toBeChecked();
+  await expect(page.locator('#pf-cons-light')).toBeChecked();
+  await expect(page.locator('#pf-maxchars')).toHaveValue('40');
+  await expect(page.locator('#pf-cons-keys .cascade [data-cons-key="A5"]')).toBeVisible();
+  await expect(page.locator('#pf-cons-keys .cascade [data-cons-key="B5"]')).toBeVisible();
+  await expect(page.locator('#pf-cons-hint')).toHaveText('More positions, full description.');
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"]')).toHaveClass(/hd/);
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="2"]')).toHaveClass(/dt/);
+  await expect(page.locator('#pf-grid .hdl.stop').first()).toHaveAttribute('title', 'Data must stop here');
+  await expect(page.locator('#pf-pins .hdl.rel').first()).toHaveAttribute('title', 'Unlimited');
+  await page.locator('#pf-grid td[data-r="2"][data-c="1"]').click();
+  await expect(page.locator('#pType')).toHaveValue('Internal reference');
+  await expect(page.locator('input[name="src"][value="ask"]')).toBeChecked();
+  await page.screenshot({ path: path.join(shots, 'engine-reopened.png') });
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+async function openSideCell(page) {
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/side-cell.xlsx'));
+  await expect(page.locator('#pf-editor')).toBeVisible();
+  const headerCell = page.locator('#pf-grid td[data-r="2"][data-c="1"]');
+  if (!(await headerCell.evaluate(el => el.classList.contains('hd')))) {
+    await tool(page, 'hd');
+    await stroke(page, mid(await box(headerCell)));
+  }
+  await headerCell.click();
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign')).toBeVisible();
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign svg circle')).toHaveCount(1);
+  return headerCell;
+}
+
+async function highlightedCells(page) {
+  return page.locator('#pf-grid td.pv-assign').evaluateAll(tds =>
+    tds.map(td => td.dataset.r + ':' + td.dataset.c).sort()
+  );
+}
+
+async function cellsOwnedBy(page, r, c) {
+  return page.evaluate(({ r, c }) => {
+    const state = window.pfPaint.state();
+    const header = state.headers.find(h => h.r === r && h.c === c);
+    const owned = [];
+    for (const block of state.blocks) {
+      if (block.kind !== 'dt') continue;
+      for (let row = block.r1; row <= block.r2; row++) {
+        for (let col = block.c1; col <= block.c2; col++) {
+          if (block.links[col] === header.id) owned.push(row + ':' + col);
+        }
+      }
+    }
+    return owned.sort();
+  }, { r, c });
+}
+
+test('assign arrow highlights the zone and assigns every highlighted cell', async ({ page }) => {
+  test.setTimeout(120000);
+  fs.mkdirSync(shots, { recursive: true });
+  const errors = [];
+  page.on('pageerror', err => errors.push(String(err)));
+  page.on('console', msg => {
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    if (/Failed to load resource: net::ERR_FAILED/.test(text)) return;
+    errors.push(text);
+  });
+
+  const headerCell = await openSideCell(page);
+  const handle = page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign');
+  const beforeBlocks = await page.evaluate(() => window.pfPaint.state().blocks.length);
+  const handleBox = await box(handle);
+  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+  await page.mouse.down();
+  expect(await page.evaluate(() => window.pfPaint.state().blocks.length)).toBe(beforeBlocks);
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
+
+  await headerCell.click();
+  const downRight = page.locator('#pf-grid td[data-r="3"][data-c="2"]');
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(downRight)));
+  await expect(page.locator('#pf-assign-arrow')).toBeVisible();
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  expect(await highlightedCells(page)).toEqual(['2:2', '3:1', '3:2']);
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="1"]')).not.toHaveClass(/pv-assign/);
+  await page.screenshot({ path: path.join(shots, 'engine-zone-arrow.png') });
+  await page.locator('#pf-assign-pop button[data-assign="stop"]').click();
+  expect(await cellsOwnedBy(page, 2, 1)).toEqual(['2:2', '3:1', '3:2']);
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="2"]')).toHaveClass(/dt/);
+  await expect(page.locator('#pf-grid td[data-r="3"][data-c="1"]')).toHaveClass(/dt/);
+  await expect(page.locator('#pf-grid td[data-r="3"][data-c="2"]')).toHaveClass(/dt/);
+
+  await headerCell.click();
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="2"]')).toHaveClass(/link-dt/);
+  await expect(page.locator('#pf-grid td[data-r="3"][data-c="1"]')).toHaveClass(/link-dt/);
+  await expect(page.locator('#pf-grid td[data-r="3"][data-c="2"]')).toHaveClass(/link-dt/);
+  await page.screenshot({ path: path.join(shots, 'engine-header-link.png') });
+
+  await page.locator('#pf-undo').click();
+  await headerCell.click();
+  const upLeft = page.locator('#pf-grid td[data-r="1"][data-c="0"]');
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(upLeft)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  expect(await highlightedCells(page)).toEqual(['1:0', '1:1', '2:0']);
+  await page.locator('#pf-assign-pop button[data-assign="stop"]').click();
+  expect(await cellsOwnedBy(page, 2, 1)).toEqual(['1:0', '1:1', '2:0']);
+
+  await page.locator('#pf-undo').click();
+  await headerCell.click();
+  const side = page.locator('#pf-grid td[data-r="2"][data-c="2"]');
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(side)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  expect(await highlightedCells(page)).toEqual(['2:2']);
+  await expect(page.locator('#pf-assign-pop button[data-assign="rel"]')).toHaveText('∞ Unlimited in this direction (→)');
+  await page.locator('#pf-assign-pop button[data-assign="rel"]').hover();
+  const rightward = await highlightedCells(page);
+  expect(rightward).toContain('2:2');
+  expect(rightward).toContain('2:3');
+  expect(rightward).toContain('2:5');
+  expect(rightward).not.toContain('3:2');
+  expect(rightward).not.toContain('4:2');
+  await expect(page.locator('#pf-grid td[data-r="2"][data-c="3"]')).toHaveClass(/pv-assign/);
+  await page.screenshot({ path: path.join(shots, 'engine-unlimited-right.png') });
+  await page.locator('#pf-assign-pop button[data-assign="stop"]').hover();
+  expect(await highlightedCells(page)).toEqual(['2:2']);
+  await page.locator('#pf-assign-pop button[data-assign="rel"]').click();
+  expect(await cellsOwnedBy(page, 2, 1)).toEqual(expect.arrayContaining(['2:2', '2:3', '2:4', '2:5']));
+  expect(await cellsOwnedBy(page, 2, 1)).not.toContain('3:2');
+  await expect(page.locator('#pf-pins .hdl.rel').last()).toBeVisible();
+
+  await page.locator('#pf-undo').click();
+  await headerCell.click();
+  const below = page.locator('#pf-grid td[data-r="3"][data-c="1"]');
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(below)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await expect(page.locator('#pf-assign-pop button[data-assign="rel"]')).toHaveText('∞ Unlimited in this direction (↓)');
+  await page.locator('#pf-assign-pop button[data-assign="rel"]').hover();
+  const downward = await highlightedCells(page);
+  expect(downward).toContain('3:1');
+  expect(downward).toContain('5:1');
+  expect(downward).not.toContain('3:2');
+  expect(downward).not.toContain('4:1');
+  await page.locator('#pf-assign-pop button[data-assign="stop"]').hover();
+  expect(await highlightedCells(page)).toEqual(['3:1']);
+  await page.locator('#pf-assign-pop button[data-assign="cancel"]').click();
+
+  await headerCell.click();
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(upLeft)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await expect(page.locator('#pf-assign-pop button[data-assign="rel"]')).toHaveText('∞ Unlimited in this direction (↑←)');
+  await page.locator('#pf-assign-pop button[data-assign="rel"]').hover();
+  const upward = await highlightedCells(page);
+  expect(upward).toContain('1:0');
+  expect(upward).toContain('0:0');
+  expect(upward).toContain('0:1');
+  expect(upward).not.toContain('3:0');
+  await page.screenshot({ path: path.join(shots, 'engine-connector-handle.png') });
+  await page.locator('#pf-assign-pop button[data-assign="cancel"]').click();
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+async function arrowVector(page) {
+  return page.locator('#pf-assign-arrow').evaluate(svg => ({
+    x1: Number(svg.dataset.x1),
+    y1: Number(svg.dataset.y1),
+    x2: Number(svg.dataset.x2),
+    y2: Number(svg.dataset.y2),
+    endR: Number(svg.dataset.endR),
+    endC: Number(svg.dataset.endC),
+  }));
+}
+
+async function badgesOnCells(page, cells) {
+  return page.evaluate(owned => {
+    const set = new Set(owned);
+    const stops = [...document.querySelectorAll('#pf-grid .hdl.stop')].filter(el => {
+      const td = el.closest('td[data-r]');
+      return td && set.has(td.dataset.r + ':' + td.dataset.c);
+    });
+    const pins = [...document.querySelectorAll('#pf-pins .hdl.rel')].map(el => {
+      const box = el.getBoundingClientRect();
+      const td = [...document.querySelectorAll('#pf-grid td[data-r]')].find(cell => {
+        const bb = cell.getBoundingClientRect();
+        return box.left < bb.right && box.right > bb.left && box.top < bb.bottom && box.bottom > bb.top
+          && set.has(cell.dataset.r + ':' + cell.dataset.c);
+      });
+      return td ? td.dataset.r + ':' + td.dataset.c : null;
+    }).filter(Boolean);
+    return { stops: stops.length, pins };
+  }, cells);
+}
+
+async function badgeMetrics(page, selector) {
+  return page.locator(selector).first().evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return {
+      width: box.width,
+      height: box.height,
+      background: style.backgroundColor,
+      color: style.color,
+    };
+  });
+}
+
+test('unlimited badges stay clean, frozen arrow keeps the release direction, and icons stay compact', async ({ page }) => {
+  test.setTimeout(120000);
+  fs.mkdirSync(shots, { recursive: true });
+  const errors = [];
+  page.on('pageerror', err => errors.push(String(err)));
+  page.on('console', msg => {
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    if (/Failed to load resource: net::ERR_FAILED/.test(text)) return;
+    errors.push(text);
+  });
+
+  await useLocalLibraries(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('#create-output-profile').click();
+  await page.setInputFiles('#pf-file', path.join(root, 'tests/fixtures/post-livraison.xlsx'));
+  await expect(page.locator('#pf-editor')).toBeVisible();
+
+  const headerB = page.locator('#pf-grid td.hd', { hasText: 'Customs Code CH' });
+  await headerB.click();
+  const handle = page.locator('#pf-grid td.hd.sel .hdl.assign');
+  await expect(handle).toBeVisible();
+  await expect(handle.locator('svg circle')).toHaveCount(1);
+  await expect(handle.locator('svg path')).toHaveCount(0);
+  const handleSize = await badgeMetrics(page, '#pf-grid td.hd.sel .hdl.assign');
+  expect(handleSize.width).toBeLessThanOrEqual(18);
+  expect(handleSize.height).toBeLessThanOrEqual(18);
+  expect(handleSize.background).toMatch(/rgba?\(255,\s*255,\s*255/);
+
+  const headerBox = await headerB.evaluate(el => ({ r: +el.dataset.r, c: +el.dataset.c }));
+  const neighborBefore = await page.locator(`#pf-grid td[data-r="${headerBox.r + 3}"][data-c="${headerBox.c - 1}"] .bdg`).innerText();
+  const downCell = page.locator(`#pf-grid td[data-r="${headerBox.r + 6}"][data-c="${headerBox.c}"]`);
+  await stroke(page, mid(await box(handle)), mid(await box(downCell)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await page.locator('#pf-assign-pop button[data-assign="rel"]').click();
+  const downOwned = await cellsOwnedBy(page, headerBox.r, headerBox.c);
+  const downBadges = await badgesOnCells(page, downOwned);
+  expect(downBadges.stops).toBe(0);
+  expect(downBadges.pins).toHaveLength(1);
+  await expect(page.locator(`#pf-grid td[data-r="${headerBox.r + 3}"][data-c="${headerBox.c - 1}"] .bdg`)).toHaveText(neighborBefore);
+  const relSize = await badgeMetrics(page, '#pf-pins .hdl.rel');
+  expect(relSize.width).toBeLessThanOrEqual(18);
+  expect(relSize.height).toBeLessThanOrEqual(18);
+  expect(relSize.background).toMatch(/rgba?\(255,\s*255,\s*255/);
+  const covered = await downCell.evaluate(td => (td.childNodes[0] ? td.childNodes[0].textContent : td.textContent).trim());
+  expect(covered.length).toBeGreaterThan(0);
+  await page.screenshot({ path: path.join(shots, 'engine-unlimited-clean-badges.png') });
+
+  const headerCell = await openSideCell(page);
+  const e3 = page.locator('#pf-grid td[data-r="2"][data-c="4"]');
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(e3)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await expect(page.locator('#pf-assign-arrow')).toBeVisible();
+  const frozen = await arrowVector(page);
+  expect(frozen.endR).toBe(2);
+  expect(frozen.endC).toBe(4);
+  expect(frozen.x2).toBeGreaterThan(frozen.x1);
+  expect(Math.abs(frozen.y2 - frozen.y1)).toBeLessThan(12);
+  await page.screenshot({ path: path.join(shots, 'engine-frozen-arrow-right.png') });
+  await page.locator('#pf-assign-pop button[data-assign="rel"]').click();
+  const rightOwned = await cellsOwnedBy(page, 2, 1);
+  const rightBadges = await badgesOnCells(page, rightOwned);
+  expect(rightBadges.stops).toBe(0);
+  expect(rightBadges.pins).toHaveLength(1);
+
+  await page.locator('#pf-undo').click();
+  await headerCell.click();
+  const stopCell = page.locator('#pf-grid td[data-r="3"][data-c="1"]');
+  await stroke(page, mid(await box(page.locator('#pf-grid td[data-r="2"][data-c="1"] .hdl.assign'))), mid(await box(stopCell)));
+  await expect(page.locator('#pf-assign-pop')).toBeVisible();
+  await page.locator('#pf-assign-pop button[data-assign="stop"]').click();
+  const stopSize = await badgeMetrics(page, '#pf-grid .hdl.stop');
+  expect(stopSize.width).toBeLessThanOrEqual(18);
+  expect(stopSize.height).toBeLessThanOrEqual(18);
+  expect(stopSize.background).toMatch(/rgba?\(255,\s*255,\s*255/);
+  await expect(page.locator('#pf-grid .hdl.stop').first().locator('svg path')).toHaveCount(3);
+  await page.screenshot({ path: path.join(shots, 'engine-stop-arrow-bar.png') });
+  expect(errors, errors.join('\n')).toEqual([]);
 });
