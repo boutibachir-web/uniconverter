@@ -39,8 +39,9 @@ test('detected headers keep their row and start with no type', () => {
   assert.ok(out.includes('8471300000'));
 });
 
-test('the real template keeps its shape and saves into the format store', () => {
+test('the real template keeps its shape and a profile file keeps the tariff digits', () => {
   const w = loadApp();
+  w.localStorage.removeItem('ld_output_formats_v1');
   w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
   const state = w.pfPaint.state();
   assert.equal(state.headerRow, 2);
@@ -56,14 +57,21 @@ test('the real template keeps its shape and saves into the format store', () => 
   const cells = w.pfPaint.buildOutput(4).flat().map(v => String(v));
   assert.ok(cells.includes('00017049041'));
   assert.ok(cells.includes('1704907100'));
-  const saved = w.saveOutputFormat(w.pfPaint.toEngine('POST_X'));
-  assert.equal(saved.ok, true);
-  const stored = JSON.parse(w.localStorage.getItem('ld_output_formats_v1'));
-  assert.equal(stored[0].name, 'POST_X');
-  assert.equal(stored[0].columns.some(c => c.type === 'metier-tarifnr' && c.end.mode === 'last' && c.options.paint.digits === 11), true);
-  assert.equal(stored[0].layout.file, 'post-livraison.xlsx');
+  const saved = w.pfPaint.profileForFile('POST_X');
+  assert.equal(saved.ok, true, (saved.errors || []).join('; '));
+  assert.equal(w.localStorage.getItem('ld_output_formats_v1'), null);
+  assert.equal(saved.profile.columns.some(c => c.type === 'metier-tarifnr' && c.end.mode === 'last' && c.options.paint.digits === 11), true);
+  assert.equal(saved.profile.layout.file, 'post-livraison.xlsx');
+  assert.ok(saved.profile.layout.cells.length > 0);
+  assert.ok(saved.profile.layout.R > 0);
+  assert.ok(saved.profile.layout.C > 0);
+  const json = w.exportOutputFormat(saved.profile);
   w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
+  assert.equal(w.pfPaint.state().profileName, '');
+  assert.equal(w.pfPaint.state().headers.find(h => h.label === 'Customs Code CH').type, '');
+  assert.equal(w.pfPaint.openProfileText(json), true);
   assert.equal(w.pfPaint.state().headers.find(h => h.label === 'Customs Code CH').digits, 11);
+  assert.equal(w.localStorage.getItem('ld_output_formats_v1'), null);
 });
 
 test('the same type can be saved twice, with header metadata', () => {
@@ -90,12 +98,12 @@ test('the same type can be saved twice, with header metadata', () => {
   second.emptyValue = '0';
   second.group = 'sum';
   second.map = [{ from: 'yes', to: '1' }];
-  const saved = w.saveOutputFormat(w.pfPaint.toEngine('META'));
+  const saved = w.pfPaint.profileForFile('META');
   assert.equal(saved.ok, true, (saved.errors || []).join('; '));
-  const stored = JSON.parse(w.localStorage.getItem('ld_output_formats_v1'));
-  assert.equal(stored[0].repeatTypes, true);
-  assert.ok(stored[0].columns.filter(c => c.type === 'metier-gross-weight').length >= 2);
-  const col = stored[0].columns.find(c => c.header === 'Gross Weight');
+  assert.equal(w.localStorage.getItem('ld_output_formats_v1'), null);
+  assert.equal(saved.profile.repeatTypes, true);
+  assert.ok(saved.profile.columns.filter(c => c.type === 'metier-gross-weight').length >= 2);
+  const col = saved.profile.columns.find(c => c.header === 'Gross Weight');
   assert.equal(col.options.paint.decimals, 3);
   assert.equal(col.options.paint.upper, true);
   assert.equal(col.options.paint.empty, 'default');
@@ -110,7 +118,7 @@ test('the same type can be saved twice, with header metadata', () => {
   assert.equal(refused.ok, false);
   const allowed = w.validateOutputProfile(Object.assign({ repeatTypes: true }, refused.profile));
   assert.equal(allowed.ok, true, allowed.errors.join('; '));
-  w.pfPaint.loadWorkbook(workbook('post-livraison.xlsx'), 'post-livraison.xlsx');
+  assert.equal(w.pfPaint.openProfileText(w.exportOutputFormat(saved.profile)), true);
   const again = w.pfPaint.state().headers.find(h => h.label === 'Gross Weight');
   assert.equal(again.decimals, 3);
   assert.equal(again.upper, true);
@@ -314,4 +322,87 @@ test('the csv template guesses the same tariff and weight headers', () => {
   assert.ok(state.headers.every(h => h.type === ''));
   assert.equal(state.headers.some(h => h.label === 'Customes code CH'), true);
   assert.equal(state.headers.some(h => h.label === 'Shipment'), true);
+});
+
+test('a saved profile keeps the model cells and opens without the sample file', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
+  const state = w.pfPaint.state();
+  const tariff = state.headers.find(h => h.label === 'Tariff');
+  tariff.type = 'Tariff number';
+  tariff.digits = 11;
+  tariff.zeros = true;
+  const date = state.headers.find(h => h.label === 'Invoice date');
+  date.type = 'Invoice date';
+  date.outFormat = 'date';
+  date.dateFormat = 'MM/DD/YYYY';
+  const origin = state.headers.find(h => h.label === 'Origin');
+  origin.type = 'Country of origin';
+  origin.map = [{ from: 'FR', to: 'France' }];
+  const saved = w.pfPaint.profileForFile('OPENME');
+  assert.equal(saved.ok, true, (saved.errors || []).join('; '));
+  assert.equal(w.localStorage.getItem('ld_output_formats_v1'), null);
+  const json = w.exportOutputFormat(saved.profile);
+  const parsed = JSON.parse(json);
+  assert.equal(parsed.name, 'OPENME');
+  assert.ok(parsed.layout.cells.length > 0);
+  assert.ok(parsed.layout.R > 0);
+  assert.ok(parsed.layout.C > 0);
+
+  const other = loadApp();
+  const opened = other.pfPaint.openProfileText(json);
+  assert.equal(opened, true);
+  const again = other.pfPaint.state();
+  assert.equal(again.profileName, 'OPENME');
+  assert.equal(other.document.getElementById('pf-profile-title').textContent, 'Loaded profile: OPENME');
+  assert.equal(again.headers.find(h => h.label === 'Tariff').digits, 11);
+  assert.equal(again.headers.find(h => h.label === 'Invoice date').dateFormat, 'MM/DD/YYYY');
+  assert.equal(again.headers.find(h => h.label === 'Origin').map[0].to, 'France');
+  const tariffCell = again.cells[again.headers.find(h => h.label === 'Tariff').r][again.headers.find(h => h.label === 'Tariff').c];
+  assert.equal(tariffCell.text, 'Tariff');
+  assert.equal(other.document.getElementById('pf-editor').hidden, false);
+});
+
+test('a broken profile file shows an error and changes nothing', () => {
+  const w = loadApp();
+  w.localStorage.setItem('ld_output_formats_v1', JSON.stringify([{ id: 'keep', name: 'KEEP' }]));
+  w.openFormatBuilder();
+  const before = w.localStorage.getItem('ld_output_formats_v1');
+  assert.equal(w.pfPaint.openProfileText('{'), false);
+  assert.equal(w.document.getElementById('pf-open-err').textContent, 'This file is not valid JSON.');
+  assert.equal(w.localStorage.getItem('ld_output_formats_v1'), before);
+  assert.equal(w.document.getElementById('pf-landing').hidden, false);
+  assert.equal(w.pfPaint.openProfileText('[]'), false);
+  assert.equal(w.document.getElementById('pf-open-err').textContent, 'This file is not an output profile.');
+  assert.equal(w.pfPaint.openProfileText(JSON.stringify({ name: 'Empty', columns: [] })), false);
+  assert.match(w.document.getElementById('pf-open-err').textContent, /Tariff number is required/);
+  w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
+  w.pfPaint.state().headers.find(h => h.label === 'Tariff').type = 'Tariff number';
+  const good = w.pfPaint.profileForFile('NAMED');
+  const noName = JSON.parse(w.exportOutputFormat(good.profile));
+  noName.name = '';
+  w.pfPaint.showLanding();
+  assert.equal(w.pfPaint.openProfileText(JSON.stringify(noName)), false);
+  assert.equal(w.document.getElementById('pf-open-err').textContent, 'A profile needs a name.');
+  const noCells = JSON.parse(w.exportOutputFormat(good.profile));
+  delete noCells.layout.cells;
+  assert.equal(w.pfPaint.openProfileText(JSON.stringify(noCells)), false);
+  assert.equal(w.document.getElementById('pf-open-err').textContent, 'This profile file has no table cells.');
+  assert.equal(w.localStorage.getItem('ld_output_formats_v1'), before);
+  assert.equal(w.document.getElementById('pf-landing').hidden, false);
+});
+
+test('dropping the same sample file does not restore a profile from the browser', () => {
+  const w = loadApp();
+  w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
+  const tariff = w.pfPaint.state().headers.find(h => h.label === 'Tariff');
+  tariff.type = 'Tariff number';
+  tariff.digits = 8;
+  tariff.zeros = true;
+  const saved = w.saveOutputFormat(w.pfPaint.toEngine('OLDONE'));
+  assert.equal(saved.ok, true, (saved.errors || []).join('; '));
+  w.pfPaint.loadWorkbook(workbook('paint-feedback.xlsx'), 'paint-feedback.xlsx');
+  const again = w.pfPaint.state();
+  assert.equal(again.profileName, '');
+  assert.equal(again.headers.find(h => h.label === 'Tariff').type, '');
 });
